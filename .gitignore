@@ -1,0 +1,26 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+backend/venv/
+.venv/
+venv/
+*.sqlite3
+
+# Node & Frontend Build
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Uploads (permitir estructura pero ignorar archivos subidos en runtime)
+backend/uploads/contratos/*
+!backend/uploads/contratos/.gitkeep
+backend/uploads/portadas/*
+!backend/uploads/portadas/.gitkeep
+
+# IDEs & System
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
