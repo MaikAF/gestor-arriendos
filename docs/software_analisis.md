@@ -75,7 +75,7 @@ Capas:
 | `start-app.bat` | Lanzador: verifica puertos 8000 y 3000 con `netstat`, inicia los que faltan y abre el navegador en `http://localhost:3000`. |
 | `start-backend.bat` | Entra a `backend/`, activa `venv\Scripts\activate.bat` y ejecuta `uvicorn main:app --reload --host 0.0.0.0 --port 8000`. |
 | `start-frontend.bat` | Entra a `frontend/` y ejecuta `npm run dev` (Vite, puerto 3000). |
-| `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. |
+| `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. **Ojo:** usa la ruta fija `$ProjectDir = "C:\dev\gestor-arriendos"`. |
 
 ## 4. Modelo de datos
 

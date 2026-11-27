@@ -18,7 +18,7 @@ TAREAS (Tacha las ya realizadas, realiza una por iteración):
 
 -~~Redacción de software_analisis.md: El archivo  docs/software_analisis.md es un documento con el objetivo de describir la arquitectura del proyecto, describiendo la funcionalidad de cada archivo y su flujo, está destinado para desarrolladores y agentes para evitar analizar por completo el directorio cada vez que se quiera modificar, la tarea es redactar este documento analizando este proyecto y redactando todo lo necesario para su rápida comprensión.~~ (hecho 2026-11-26)
 
--Redacción de README.md: El archivo docs/README.md es un documento con el objetivo de dar a entender la funcionalidad del proyecto y como se puede utilizar, describiendo los casos de uso y utilidades, está destinado para usuarios que buscan comprender como inicializarlo desde 0, comprendiendo sus dependencias y pasos a seguir, además de saber como utilizarlo a fondo. La tarea es redactar este documento para la comprensión del usuario.
+-~~Redacción de README.md: El archivo docs/README.md es un documento con el objetivo de dar a entender la funcionalidad del proyecto y como se puede utilizar, describiendo los casos de uso y utilidades, está destinado para usuarios que buscan comprender como inicializarlo desde 0, comprendiendo sus dependencias y pasos a seguir, además de saber como utilizarlo a fondo. La tarea es redactar este documento para la comprensión del usuario.~~ (hecho 2026-11-27)
 
 -Cambio de formato de fecha: El formato de fecha debe cambiar, actualmente el sistema utiliza mm/dd/aaaa y debe cambiar a dd/mm/aaaa.
 

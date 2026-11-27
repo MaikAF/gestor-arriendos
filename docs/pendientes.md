@@ -9,3 +9,8 @@
 
 ## Otros
 - **README duplicado:** `README.md` de la raíz aparece borrado (`D README.md`) y la documentación se movió a `docs/README.md`. Confirmar si es intencional.
+
+## Detectados en la revisión de la Tarea 2 (2026-11-27)
+- **Ruta fija en `create-shortcut.ps1`:** `$ProjectDir = "C:\dev\gestor-arriendos"` está escrita a mano, y el `Gestor Inmobiliario.lnk` en seguimiento apunta ahí. Sugerencia: calcularla con `$PSScriptRoot` y sacar el `.lnk` del repositorio.
+- **Sin script de instalación:** ningún script crea `backend\venv` ni ejecuta `npm install`. Un `install.bat` simplificaría el arranque desde cero.
+- **`start-backend.bat` no valida el venv:** si `backend\venv` no existe, falla con un error poco claro. Podría comprobarlo y mostrar un mensaje con la instrucción de instalación.

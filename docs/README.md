@@ -1,2 +1,243 @@
-# gestor-arriendos
-Aplicación de gestión de Arriendos de Casas
+# Gestor Inmobiliario de Arriendos
+
+Aplicación local para Windows que gestiona el arriendo de casas y departamentos.
+
+---
+
+## 1. Qué es
+
+El Gestor de Arriendos se usa desde el navegador y funciona por completo en tu PC, sin servicios externos. Permite:
+
+- Registrar **fichas de propiedades**: nombre, monto del arriendo, fechas de inicio y término del contrato, y fecha del último reajuste IPC.
+- Ver un **semáforo de alertas** que avisa cuando un contrato está por vencer o cuando corresponde reajustar el IPC.
+- Adjuntar una **foto de portada** y el **contrato en PDF** de cada propiedad.
+- Vincular una **carpeta multimedia local** (videos y evidencias) y abrirla en el Explorador de Windows con un clic.
+- Vincular una **planilla Excel/CSV**, ver una vista previa dentro de la app y abrirla en Excel.
+- Ver **métricas**: total de propiedades, estado de las alertas y recaudación mensual estimada.
+
+Técnicamente tiene dos partes que deben estar corriendo a la vez: el **backend** (FastAPI + SQLite, puerto 8000) y el **frontend** (React + Vite, puerto 3000).
+
+## 2. Requisitos
+
+- **Windows** 10 u 11.
+- **Python 3.10 o superior**, porque Pillow 12 lo exige; se probó con 3.12. Al instalarlo, marca *"Add Python to PATH"*.
+- **Node.js LTS**, que incluye `npm`.
+- **Git** (opcional, para clonar el repositorio).
+- Un navegador actual: Chrome, Edge o Firefox.
+- **Microsoft Excel** u otro programa asociado a `.xlsx` (opcional, para abrir la planilla).
+
+Para comprobar las instalaciones, abre PowerShell y ejecuta:
+
+```powershell
+python --version
+node --version
+npm --version
+```
+
+## 3. Instalación desde cero
+
+Haz estos pasos **una sola vez**. Todos los comandos se ejecutan en PowerShell.
+
+### 3.1 Obtener el proyecto
+
+```powershell
+git clone <url-del-repositorio> gestor-arriendos
+cd gestor-arriendos
+```
+
+Si descargaste un `.zip`, descomprímelo y abre PowerShell dentro de la carpeta `gestor-arriendos`.
+
+### 3.2 Backend: entorno virtual y dependencias
+
+El entorno virtual **debe quedar dentro de `backend\venv`**, porque los scripts de arranque lo buscan ahí.
+
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+cd ..
+```
+
+### 3.3 Frontend: dependencias
+
+```powershell
+cd frontend
+npm install
+cd ..
+```
+
+### 3.4 Variables de entorno del frontend
+
+Si no existe `frontend\.env`, créalo a partir del ejemplo:
+
+```powershell
+if (-not (Test-Path frontend\.env)) { Copy-Item frontend\.env.example frontend\.env }
+```
+
+Debe contener `VITE_API_URL=http://localhost:8000`.
+
+### 3.5 (Opcional) Acceso directo en el escritorio
+
+`create-shortcut.ps1` tiene la ruta del proyecto escrita en su interior (`$ProjectDir = "C:\dev\gestor-arriendos"`).
+
+1. Abre `create-shortcut.ps1` con un editor de texto y cambia `$ProjectDir` por la ruta real donde está tu proyecto, por ejemplo `C:\Users\TuUsuario\gestor-arriendos`.
+2. Ejecútalo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\create-shortcut.ps1
+```
+
+Así se crea el acceso directo **"Gestor Inmobiliario"** en el escritorio y en la raíz del proyecto.
+
+> El `Gestor Inmobiliario.lnk` que viene en el repositorio apunta a `C:\dev\gestor-arriendos`. Si tu proyecto está en otra carpeta, no funcionará hasta que lo regeneres con el paso anterior.
+
+---
+
+## 4. Cómo iniciar
+
+### Opción recomendada: acceso directo o `start-app.bat`
+
+Haz doble clic en el acceso directo **Gestor Inmobiliario** o en `start-app.bat`, en la raíz del proyecto. El lanzador:
+
+1. Revisa si el backend (puerto 8000) y el frontend (puerto 3000) ya están corriendo.
+2. Inicia, en ventanas minimizadas, los que falten.
+3. Abre `http://localhost:3000` en tu navegador.
+
+La primera vez el frontend puede tardar unos segundos. Si la página no carga, espera un momento y recárgala con F5.
+
+### Otras opciones
+
+| Script | Qué hace |
+|--------|----------|
+| `start-all.bat` | Abre dos consolas, una para el backend y otra para el frontend. No abre el navegador. |
+| `start-backend.bat` | Solo el backend: activa `backend\venv` y levanta la API en el puerto 8000. |
+| `start-frontend.bat` | Solo el frontend: ejecuta `npm run dev` en el puerto 3000. |
+
+### Direcciones
+
+- **Aplicación:** <http://localhost:3000>
+- **Documentación de la API** (opcional, para usuarios avanzados): <http://localhost:8000/docs>
+
+### Detener la aplicación
+
+Cierra las ventanas de consola **"Backend - Gestor Inmobiliario"** y la del frontend. Si usaste `start-app.bat`, están minimizadas en la barra de tareas. También puedes pulsar `Ctrl+C` dentro de cada una.
+
+---
+
+## 5. Guía de uso
+
+### 5.1 Crear una propiedad
+
+1. Haz clic en **➕ Nueva Propiedad**, en la barra superior.
+2. Completa el nombre de la propiedad, el monto mensual del arriendo y las tres fechas: inicio, término del contrato y último reajuste IPC.
+3. (Opcional) Pega en el campo de carpeta local la ruta de la carpeta de videos o evidencias, por ejemplo `C:\Videos_Propiedades\Depto 1`. Para obtenerla, abre la carpeta en el Explorador de Windows, haz clic en la barra de direcciones y copia la ruta.
+4. (Opcional) Usa **Subir imagen** para la portada (JPG, PNG o WEBP) y **Subir contrato** para el PDF.
+5. Haz clic en **Guardar Propiedad**. La tarjeta aparecerá en el listado con su semáforo.
+
+### 5.2 Ver el detalle de una propiedad
+
+Haz clic en una tarjeta para abrir su ficha. Ahí verás:
+
+- Las fechas de inicio, término y último reajuste IPC, y el monto.
+- La **foto de portada** y la **vista previa del contrato**, que puedes abrir con **Abrir en nueva pestaña**.
+- El botón **📁 Abrir Carpeta de Videos en PC**, que abre la carpeta vinculada en el Explorador de Windows.
+
+### 5.3 Editar una propiedad
+
+1. En la ficha, haz clic en **Editar Datos**.
+2. Modifica los campos que necesites. Puedes cambiar la imagen (**Cambiar Imagen**), quitar la foto (**Eliminar foto de portada**) o quitar o reemplazar el contrato.
+3. Haz clic en **Guardar Cambios**.
+
+### 5.4 Eliminar una propiedad
+
+En la ficha, haz clic en **Eliminar Propiedad** y confirma con **Sí, Eliminar**. Se borran la propiedad, su foto y su contrato guardados en la app. La carpeta multimedia de tu PC **no** se toca.
+
+### 5.5 Vincular la planilla Excel/CSV
+
+1. En la pantalla principal, en la sección de la hoja de cálculo, haz clic en **Vincular Hoja de Cálculo**.
+2. Elige una opción:
+   - **Ruta en tu PC** (recomendada): pega la ruta completa del archivo, por ejemplo `C:\Documentos\Arriendos_2026.xlsx`. Los cambios que hagas después en Excel se verán en la app.
+   - **Subir Archivo**: sube una copia del `.xlsx`, `.xlsm` o `.csv`. La app trabaja sobre esa copia, así que los cambios que hagas al original no se reflejan.
+3. La app muestra una vista previa con los encabezados y las primeras filas. Si el libro tiene varias hojas, elige cuál ver en el selector.
+4. Botones disponibles:
+   - **Abrir en PC**: abre el archivo en Excel o en tu programa predeterminado.
+   - **Cambiar**: vincula otra ruta u otro archivo.
+   - 🗑️ (papelera) → **Confirmar**: desvincula la planilla. El archivo no se borra.
+
+### 5.6 Filtros, búsqueda y métricas
+
+- **Pestañas de la barra superior:** **Ver Todas** o **⚠️ Requieren Atención**. Esta última muestra solo las propiedades con alerta.
+- **Búsqueda:** escribe en *"Buscar por nombre de propiedad o estado..."* para filtrar mientras escribes.
+- **Métricas** (parte superior): *Total Propiedades*, *Estado de Alertas* y *Recaudación Mensual Estimada*.
+- El botón de **refrescar** de la barra superior recarga el listado.
+
+### 5.7 Significado del semáforo
+
+El color se calcula cada vez que se carga el listado. Si una propiedad cumple varias condiciones, se muestra la de mayor prioridad (de arriba hacia abajo):
+
+| Prioridad | Color | Cuándo aparece | Ejemplo de mensaje |
+|-----------|-------|----------------|--------------------|
+| 1 | 🔴 **Rojo** (urgente) | El contrato ya venció o vence en **7 días o menos**. | "Contrato vence en 5 días." |
+| 2 | 🟡 **Amarillo** | El contrato vence en **30 días o menos**. | "Contrato vence en 20 días." |
+| 3 | 🟠 **Naranja** | Pasaron **12 meses o más** desde el último reajuste IPC. | "Han transcurrido 13 meses desde la última actualización de IPC." |
+| 4 | 🟢 **Verde** | Contrato e IPC al día. | "Contrato e IPC al día." |
+
+Después de reajustar el IPC, edita la propiedad y actualiza la fecha del **último reajuste IPC** para que la alerta naranja desaparezca.
+
+---
+
+## 6. Dónde se guardan los datos
+
+Todo queda en tu PC, dentro de la carpeta del proyecto:
+
+| Qué | Dónde |
+|-----|-------|
+| Propiedades y configuración | `backend\arriendos.db` (base de datos SQLite que se crea sola la primera vez) |
+| Fotos de portada | `backend\uploads\portadas\` |
+| Contratos PDF | `backend\uploads\contratos\` |
+| Planillas subidas | `backend\uploads\planillas\` |
+
+La carpeta multimedia y la planilla vinculada por ruta **no se copian**: la app solo guarda su ubicación.
+
+**Respaldo:** copia periódicamente `backend\arriendos.db` y la carpeta `backend\uploads\` a un disco externo o a la nube. Para que el respaldo sea consistente, hazlo con la aplicación cerrada.
+
+---
+
+## 7. Solución de problemas
+
+**La app muestra "No se pudo conectar con el Backend"**
+El backend no está corriendo. Ejecuta `start-backend.bat` y revisa los errores en su ventana. Luego pulsa **Reintentar Conexión**.
+
+**`start-backend.bat` dice que no encuentra `venv\Scripts\activate.bat`, o `uvicorn` no se reconoce**
+No se creó el entorno virtual en `backend\venv`. Repite el paso [3.2](#32-backend-entorno-virtual-y-dependencias).
+
+**`npm` o `python` no se reconocen como comando**
+No están instalados o no están en el PATH. Instálalos (ver [Requisitos](#2-requisitos)) y abre una consola nueva.
+
+**El puerto 8000 o 3000 ya está en uso**
+Averigua qué proceso lo ocupa:
+
+```powershell
+netstat -ano | findstr :8000
+```
+
+La última columna es el PID. Ciérralo desde el Administrador de tareas, o reinicia el PC. Si es una instancia anterior del Gestor, basta con usarla.
+
+**PowerShell no deja ejecutar `create-shortcut.ps1`**
+Ejecútalo con `powershell -ExecutionPolicy Bypass -File .\create-shortcut.ps1`. Así no cambias la configuración del sistema.
+
+**El acceso directo no hace nada**
+Apunta a una ruta que no existe. Regenéralo siguiendo el paso [3.5](#35-opcional-acceso-directo-en-el-escritorio).
+
+**El botón para abrir la carpeta de videos da error**
+La ruta guardada no existe o cambió. Edita la propiedad y corrige la ruta.
+
+**El navegador no se abre solo**
+Entra manualmente a <http://localhost:3000>.
+
+---
+
+## 8. Más información
+
+- Documentación técnica para desarrolladores (arquitectura, endpoints, modelo de datos y flujos): [`software_analisis.md`](software_analisis.md).
+- **Próximamente:** datos de contacto del arrendatario, aviso de día de pago, selector de carpeta y sincronización con la planilla.
