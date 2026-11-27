@@ -36,5 +36,7 @@
 ## Descubrimientos en pruebas manuales:
 
 - El nombre del excel aparece como **aebbad35-ea5f-486e-b28b-b457ee6d0cb1_ARRIENDOS 2025 MIGUEL IGNACIO.xlsx,** el cual no es su nombre de archivo y entorpece la vista.
-- 
+- La opción examinar para la ruta de carpeta en PC tira error "There was an error parsing the body". Probablemente sea porque de inicio no apunta a ninguna ruta, que apunte como default al escritorio.
+- La validación de monto del arriendo podría entorpecer si el precio no es redondeado, además es innecesario.
+- Corregir archivo duplicado en carpeta Dev y carpeta Orca, que permanezca solo en dev de ser posible.
 
