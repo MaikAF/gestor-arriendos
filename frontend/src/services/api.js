@@ -155,3 +155,28 @@ export async function openHojaCalculo() {
   return response.json();
 }
 
+
+/**
+ * Solicita al backend abrir el selector de carpeta multimedia.
+ * @param {string} rutaInicial - Ruta inicial opcional para el selector
+ * @returns {Promise<string|null>} - Ruta seleccionada o null si se cancela
+ */
+export async function seleccionarCarpeta(rutaInicial = '') {
+  const formData = new FormData();
+  if (rutaInicial) {
+    formData.append('ruta_inicial', rutaInicial);
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/seleccionar-carpeta`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Error al seleccionar la carpeta (HTTP ${response.status})`);
+  }
+
+  const data = await response.json();
+  return data.ruta;
+}

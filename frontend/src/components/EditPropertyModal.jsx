@@ -3,7 +3,6 @@ import {
   X,
   Building,
   DollarSign,
-  Calendar,
   Folder,
   FileText,
   Image as ImageIcon,
@@ -14,6 +13,9 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { updatePropiedad, getMediaUrl } from '../services/api';
+import DateInput from './DateInput';
+import FolderPicker from './FolderPicker';
+import { validarContacto, validarDiaPago } from '../utils/validaciones';
 
 export default function EditPropertyModal({ property, isOpen, onClose, onSuccess, onShowToast }) {
   const [formData, setFormData] = useState({
@@ -23,6 +25,10 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
     fecha_termino: '',
     fecha_ultimo_ipc: '',
     carpeta_videos_local: '',
+    arrendatario_nombre: '',
+    arrendatario_telefono: '',
+    arrendatario_email: '',
+    dia_pago: '',
   });
 
   const [fotoPortada, setFotoPortada] = useState(null);
@@ -44,6 +50,10 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
         fecha_termino: property.fecha_termino || '',
         fecha_ultimo_ipc: property.fecha_ultimo_ipc || '',
         carpeta_videos_local: property.carpeta_videos_local || '',
+        arrendatario_nombre: property.arrendatario_nombre || '',
+        arrendatario_telefono: property.arrendatario_telefono || '',
+        arrendatario_email: property.arrendatario_email || '',
+        dia_pago: property.dia_pago != null ? String(property.dia_pago) : '',
       });
       setFotoPortada(null);
       setFotoPreview(property.foto_portada ? getMediaUrl(property.foto_portada) : null);
@@ -109,6 +119,22 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
       return;
     }
 
+    // Validación del contacto del arrendatario
+    const errorContacto = validarContacto({
+      nombre: formData.arrendatario_nombre,
+      telefono: formData.arrendatario_telefono,
+      email: formData.arrendatario_email,
+    });
+    if (errorContacto) {
+      setErrorMsg(errorContacto);
+      return;
+    }
+    const errorDiaPago = validarDiaPago(formData.dia_pago);
+    if (errorDiaPago) {
+      setErrorMsg(errorDiaPago);
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const dataToSend = new FormData();
@@ -130,6 +156,12 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
         dataToSend.append('contrato_pdf', contratoPdf);
       }
       dataToSend.append('eliminar_contrato', eliminarContrato ? 'true' : 'false');
+
+      // Campos de arrendatario: siempre agregarlos, recortados
+      dataToSend.append('arrendatario_nombre', formData.arrendatario_nombre.trim());
+      dataToSend.append('arrendatario_telefono', formData.arrendatario_telefono.trim());
+      dataToSend.append('arrendatario_email', formData.arrendatario_email.trim());
+      dataToSend.append('dia_pago', String(formData.dia_pago).trim());
 
       const updated = await updatePropiedad(property.id, dataToSend);
       onShowToast({
@@ -234,6 +266,32 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                 />
               </div>
             </div>
+
+            {/* Día de pago mensual */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Día de Pago (1–31) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                name="dia_pago"
+                required
+                min={1}
+                max={31}
+                step={1}
+                inputMode="numeric"
+                value={formData.dia_pago}
+                onChange={handleChange}
+                placeholder="Ej: 5"
+                className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 text-sm font-semibold text-slate-900 outline-none transition-all"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">Día del mes en que se cobra el arriendo. Si el mes no tiene ese día, se usa el último.</p>
+              {property && property.dia_pago == null && (
+                <p className="text-xs text-amber-600 font-medium mt-1">
+                  Esta propiedad no tiene día de pago registrado: complétalo para poder guardar.
+                </p>
+              )}
+            </div>
           </div>
 
           {/* FECHAS DE CONTRATO E IPC */}
@@ -247,13 +305,11 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Inicio Contrato <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   name="fecha_inicio"
-                  required
                   value={formData.fecha_inicio}
                   onChange={handleChange}
-                  className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 text-xs font-bold text-slate-800 outline-none transition-all"
+                  required
                 />
               </div>
 
@@ -261,13 +317,11 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Término Contrato <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   name="fecha_termino"
-                  required
                   value={formData.fecha_termino}
                   onChange={handleChange}
-                  className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 text-xs font-bold text-slate-800 outline-none transition-all"
+                  required
                 />
               </div>
 
@@ -275,15 +329,75 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Último Reajuste IPC <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   name="fecha_ultimo_ipc"
-                  required
                   value={formData.fecha_ultimo_ipc}
                   onChange={handleChange}
-                  className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 text-xs font-bold text-slate-800 outline-none transition-all"
+                  required
                 />
               </div>
+            </div>
+          </div>
+
+          {/* 👤 Arrendatario */}
+          <div className="bg-green-50/50 p-4 rounded-2xl border border-green-100 space-y-3">
+            <h3 className="text-xs font-black uppercase tracking-wider text-green-800">
+              👤 Arrendatario
+            </h3>
+
+            {/* Nombre del Arrendatario * */}
+            <div>
+              <label className="block text-xs font-bold text-green-700 mb-1">
+                Nombre del Arrendatario <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                name="arrendatario_nombre"
+                value={formData.arrendatario_nombre}
+                onChange={handleChange}
+                placeholder="Ej: María González"
+                maxLength={120}
+                required
+                autoComplete="off"
+                className="w-full px-4 py-3 rounded-2xl border border-green-300 focus:border-green-600 focus:ring-4 focus:ring-green-50 text-sm font-semibold text-slate-900 outline-none transition-all"
+              />
+              {property && !property.arrendatario_nombre && (
+                <p className="text-xs text-amber-600 font-medium mt-1">
+                  Esta propiedad no tiene arrendatario registrado: complétalo para poder guardar.
+                </p>
+              )}
+            </div>
+
+            {/* Teléfono */}
+            <div>
+              <label className="block text-xs font-bold text-green-700 mb-1">
+                Teléfono
+              </label>
+              <input
+                type="tel"
+                name="arrendatario_telefono"
+                value={formData.arrendatario_telefono}
+                onChange={handleChange}
+                placeholder="+56 9 1234 5678"
+                maxLength={30}
+                className="w-full px-4 py-3 rounded-2xl border border-green-300 focus:border-green-600 focus:ring-4 focus:ring-green-50 text-sm font-semibold text-slate-900 outline-none transition-all placeholder:text-slate-500"
+              />
+            </div>
+
+            {/* Correo */}
+            <div>
+              <label className="block text-xs font-bold text-green-700 mb-1">
+                Correo
+              </label>
+              <input
+                type="email"
+                name="arrendatario_email"
+                value={formData.arrendatario_email}
+                onChange={handleChange}
+                placeholder="correo@ejemplo.cl"
+                maxLength={254}
+                className="w-full px-4 py-3 rounded-2xl border border-green-300 focus:border-green-600 focus:ring-4 focus:ring-green-50 text-sm font-semibold text-slate-900 outline-none transition-all placeholder:text-slate-500"
+              />
             </div>
           </div>
 
@@ -296,17 +410,15 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Ruta Local en Windows (Videos / Fotos)
               </label>
-              <div className="relative">
-                <Folder className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  name="carpeta_videos_local"
-                  value={formData.carpeta_videos_local}
-                  onChange={handleChange}
-                  placeholder="Ej: D:\Inmuebles\Depto301\Videos"
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 text-xs font-mono text-slate-800 outline-none transition-all"
-                />
-              </div>
+              <FolderPicker
+                name="carpeta_videos_local"
+                value={formData.carpeta_videos_local}
+                onChange={handleChange}
+                placeholder="Ej: D:\Inmuebles\Depto301\Videos"
+                icon={<Folder className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />}
+                inputClassName="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 text-xs font-mono text-slate-800 outline-none transition-all"
+                onError={(mensaje) => setErrorMsg(mensaje)}
+              />
             </div>
           </div>
 

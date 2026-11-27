@@ -45,6 +45,12 @@ Capas:
 | `models.py` | Modelos SQLAlchemy: `Propiedad` (tabla `propiedades`) y `Configuracion` (tabla `configuraciones`). |
 | `schemas.py` | Esquemas Pydantic: `AlertaInfo`, `PropiedadBase`/`PropiedadCreate`/`PropiedadResponse`, `HojaCalculoInfo`. |
 | `database.py` | Engine SQLite (`arriendos.db`), `SessionLocal`, `Base`, dependencia `get_db`. |
+| `selector_carpeta.py` | Script independiente (solo stdlib + tkinter): abre `filedialog.askdirectory` al frente y escribe `{"ruta": ...}` en stdout. `normalizar_ruta_inicial()` valida la carpeta inicial. Lo invoca `POST /api/seleccionar-carpeta`. |
+| `migraciones.py` | Migraciones aditivas al arrancar (`aplicar_migraciones(engine, DB_PATH)`, llamado en `main.py` tras `create_all`): detecta columnas faltantes de `COLUMNAS_ADITIVAS`, respalda la BD (`arriendos.backup-<fecha>.db`, ignorado en git) y ejecuta solo `ALTER TABLE ADD COLUMN` en una transacción. Idempotente. |
+| `validaciones.py` | `validar_contacto(nombre, telefono, email)`: normaliza y valida el contacto del arrendatario; lanza `ValueError` con mensaje en español (la API lo convierte en 400). | También `validar_dia_pago(valor)` → entero 1..31 (solo dígitos ASCII).
+| `pagos.py` | `proxima_fecha_pago(dia, hoy)` (ajusta al último día del mes y pasa al mes siguiente si ya pasó) y `calcular_aviso_pago(dia, hoy)` → `(fecha, {dias_restantes, mensaje} | None)`, con aviso si faltan 0 a `AVISO_PAGO_DIAS` (5) días. Tests en `test_pagos.py`. |
+| `test_migraciones.py`, `test_validaciones.py` | Tests `unittest` con BDs temporales (nunca importan `main`, que migraría la BD real). Ejecutar todos: `cd backend && python -m unittest test_validaciones test_migraciones test_selector_carpeta -v`. |
+| `test_selector_carpeta.py` | Tests `unittest` de `normalizar_ruta_inicial` (`cd backend && python -m unittest test_selector_carpeta -v`). No abren el diálogo. |
 | `requirements.txt` | Dependencias de Python con versiones fijadas. |
 | `arriendos.db` | Base de datos SQLite (datos personales: no volcar en este documento). |
 | `uploads/` | Carpeta de almacenamiento de archivos subidos: `portadas/`, `contratos/`, `planillas/`. |
@@ -57,15 +63,20 @@ Capas:
 | `App.jsx` | Componente principal: estado de propiedades, carga de datos, filtros (todos / atención), búsqueda, métricas (total, alertas, recaudación), vista previa de planilla y orchestración de modales. |
 | `index.css` | Tailwind directives (`@tailwind base/components/utilities`) y estilos custom (scrollbar, animaciones). |
 | `components/Header.jsx` | Barra superior tipo kiosco: logo, fecha, pestañas de filtro, botón refrescar, botón nueva propiedad. |
-| `components/PropertyCard.jsx` | Tarjeta de propiedad en grid: semáforo de alerta, foto de portada, monto, fechas, indicador de contrato/carpeta local. |
-| `components/PropertyModal.jsx` | Ficha detalle de propiedad: fechas, monto, visor de portada y PDF contrato, botón abrir carpeta en PC, eliminar y editar. |
+| `components/PropertyCard.jsx` | Tarjeta de propiedad en grid: semáforo de alerta, foto de portada, monto, fechas, indicador de contrato/carpeta local. | Muestra el nombre del arrendatario si existe. Badge 💰 con `aviso_pago.mensaje` (ámbar, o rojo si es hoy) o "Cobro: día N".
+| `components/PropertyModal.jsx` | Ficha detalle de propiedad: fechas, monto, visor de portada y PDF contrato, botón abrir carpeta en PC, eliminar y editar. | Incluye el bloque "👤 Arrendatario" (nombre o "Sin registrar", con enlaces `tel:` y `mailto:`). Bloque "💰 Pago mensual" (día, próximo cobro y aviso).
 | `components/NewPropertyModal.jsx` | Formulario para crear propiedad: nombre, monto, 3 fechas, carpeta local, foto de portada, contrato PDF. Llama a `createPropiedad`. |
 | `components/EditPropertyModal.jsx` | Formulario para editar propiedad: mismos campos + opciones eliminar foto/contrato. Llama a `updatePropiedad`. |
+| `components/FolderPicker.jsx` | Campo de ruta de carpeta editable + botón "📂 Examinar…" que llama a `seleccionarCarpeta`. Props: `name`, `value`, `onChange`, `placeholder`, `inputClassName` (reemplaza las clases por defecto), `icon`, `onError`. Usado en los modales de crear y editar. |
 | `components/SpreadsheetPreview.jsx` | Vista previa de hoja de cálculo vinculada: tabla de encabezados/filas, botón abrir en PC, cambiar/desvincular. |
 | `components/SpreadsheetModal.jsx` | Modal para vincular hoja de cálculo por ruta local o subiendo archivo .xlsx/.csv. Llama a `saveHojaCalculo`. |
+| `components/DateInput.jsx` | Campo de fecha controlado: muestra y acepta dd/mm/aaaa (máscara), emite ISO `YYYY-MM-DD` u `''` y tiene un botón 📅 que abre el selector nativo de un `<input type="date">` oculto. Usado en `NewPropertyModal` y `EditPropertyModal`. |
 | `components/Toast.jsx` | Notificaciones temporales (éxito, error, advertencia, info). |
 | `services/api.js` | Capa de consumo de API: `fetchPropiedades`, `createPropiedad`, `deletePropiedad`, `openLocalFolder`, `getMediaUrl`, `updatePropiedad`, `fetchHojaCalculo`, `saveHojaCalculo`, `deleteHojaCalculo`, `openHojaCalculo`. |
-| `utils/formatters.js` | Formateo de moneda (`formatCurrency`, CLP es-CL), fechas (`formatDate`) y estilos de semáforo (`getAlertStyle`). |
+| `utils/formatters.js` | Formateo de moneda (`formatCurrency`, CLP es-CL), fechas dd/mm/aaaa (`formatDate`, `isoToDisplay`, `displayToIso`, `maskDateInput`) y estilos de semáforo (`getAlertStyle`). |
+| `utils/formatters.test.mjs` | Tests unitarios de `formatters.js` con `node:test`, sin dependencias: `node --test src/utils/formatters.test.mjs` desde `frontend/`. |
+| `utils/validaciones.js` | `validarContacto({nombre, telefono, email})`: replica en el cliente las reglas y mensajes de `backend/validaciones.py` (devuelve `null` o el mensaje). Usado en los modales de crear y editar. | También `validarDiaPago(valor)`.
+| `utils/validaciones.test.mjs` | Tests `node:test` de `validarContacto`. |
 
 ### Scripts de la raíz
 
@@ -94,6 +105,10 @@ Desde `backend/models.py` y `backend/schemas.py`.
 | `fecha_ultimo_ipc` | Date | No | Fecha del último reajuste IPC (usada para alerta de IPC). |
 | `monto_arriendo` | Float | No | Canon de arriendo mensual. |
 | `carpeta_videos_local` | String | Sí | Ruta absoluta de Windows a la carpeta local de videos/evidencias. |
+| `arrendatario_nombre` | String | Sí* | Nombre del arrendatario. *Obligatorio en la API (crear y editar); `NULL` solo en filas anteriores a la migración. |
+| `arrendatario_telefono` | String | Sí | Teléfono opcional (`^[0-9+()\-\s]{6,30}$`). |
+| `arrendatario_email` | String | Sí | Correo opcional (≤254, formato `a@b.c`). |
+| `dia_pago` | Integer | Sí* | Día del mes (1–31) en que se cobra. *Obligatorio en la API; `NULL` solo en filas anteriores a la migración. |
 
 ### Tabla `configuraciones` (modelo `Configuracion`)
 
@@ -106,7 +121,7 @@ Desde `backend/models.py` y `backend/schemas.py`.
 ### Esquemas de respuesta (Pydantic, `schemas.py`)
 
 - `AlertaInfo`: `color` (rojo/amarillo/naranja/verde), `motivo`, `urgente` (bool).
-- `PropiedadResponse`: campos de `PropiedadBase` + `id`, `foto_portada`, `contrato_pdf`, `alerta` (`AlertaInfo` opcional).
+- `PropiedadResponse`: campos de `PropiedadBase` + `id`, `foto_portada`, `contrato_pdf`, `alerta` (`AlertaInfo` opcional), `proxima_fecha_pago` (date) y `aviso_pago` (`AvisoPago {dias_restantes, mensaje}`, solo si faltan 0 a 5 días). Se arma con `_armar_respuesta()` en `main.py`.
 - `HojaCalculoInfo`: `configurado`, `ruta`, `nombre`, `tamano`, `ultima_modificacion`, `hojas`, `hoja_activa`, `encabezados`, `filas`, `total_filas`, `total_columnas`, `error`.
 
 ## 5. Endpoints (desde `backend/main.py`)
@@ -128,14 +143,15 @@ Salida real de `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`:
 | Método | Ruta | Propósito | Entrada | Salida |
 |--------|------|-----------|---------|--------|
 | GET | `/api/propiedades` | Lista todas las propiedades con alerta calculada dinámicamente. | — (sesión BD vía `Depends(get_db)`). | `List[PropiedadResponse]` |
-| POST | `/api/propiedades` | Crea una propiedad. | Form: `nombre`, `fecha_inicio`, `fecha_termino`, `fecha_ultimo_ipc` (YYYY-MM-DD), `monto_arriendo`, `carpeta_videos_local` (opcional), `foto_portada` (file opcional), `contrato_pdf` (file opcional). | `PropiedadResponse` (201) |
+| POST | `/api/propiedades` | Crea una propiedad. | Form: `nombre`, `fecha_inicio`, `fecha_termino`, `fecha_ultimo_ipc` (YYYY-MM-DD), `monto_arriendo`, `carpeta_videos_local` (opcional), `arrendatario_nombre` (**obligatorio**, validado por `validar_contacto` → 400), `arrendatario_telefono` y `arrendatario_email` (opcionales, validados), `dia_pago` (**obligatorio**, 1–31), `foto_portada` (file opcional), `contrato_pdf` (file opcional). | `PropiedadResponse` (201) |
 | DELETE | `/api/propiedades/{id}` | Elimina propiedad y sus archivos asociados del disco. | Path: `id`. | `{"message": ...}` |
 | POST | `/api/propiedades/{id}/abrir-carpeta` | Abre la carpeta local de videos en el explorador de Windows. | Path: `id`. | `{"message": ...}` |
-| PUT | `/api/propiedades/{id}` | Actualiza una propiedad (puede reemplazar/eliminar archivos adjuntos). | Path: `id`; Form: igual a crear + `eliminar_foto`, `eliminar_contrato`. | `PropiedadResponse` |
+| PUT | `/api/propiedades/{id}` | Actualiza una propiedad (puede reemplazar/eliminar archivos adjuntos). | Path: `id`; Form: igual a crear (el nombre del arrendatario también es obligatorio; teléfono y correo vacíos → `null`) + `eliminar_foto`, `eliminar_contrato`. | `PropiedadResponse` |
 | GET | `/api/hoja-calculo` | Devuelve info y vista previa de la hoja de cálculo vinculada. | Query: `hoja` (opcional, nombre de pestaña). | `HojaCalculoInfo` |
 | POST | `/api/hoja-calculo` | Vincula una hoja de cálculo por ruta local o subiendo archivo. | Form: `ruta_local` (opcional) o `archivo` (file .xlsx/.csv). | `HojaCalculoInfo` |
 | DELETE | `/api/hoja-calculo` | Desvincula la hoja de cálculo configurada. | — | `{"message": ...}` |
 | POST | `/api/hoja-calculo/abrir` | Abre la hoja de cálculo en el programa predeterminado de Windows (Excel). | — | `{"message": ...}` |
+| POST | `/api/seleccionar-carpeta` | Abre el diálogo nativo "Seleccionar carpeta" de Windows en un subproceso (`selector_carpeta.py`, tkinter) y devuelve la carpeta elegida. Bloquea hasta que el usuario elige o cancela (timeout 600 s → 504). | Form: `ruta_inicial` (opcional, carpeta inicial). | `{"ruta": str | null}` |
 
 ## 6. Flujos principales
 
@@ -154,7 +170,7 @@ Cada flujo indica: **Componente → función de `api.js` → endpoint → modelo
 Ambos flujos pasan por el campo file `foto_portada` / `contrato_pdf` en `NewPropertyModal` / `EditPropertyModal` → `createPropiedad` / `updatePropiedad` → `POST`/`PUT /api/propiedades[/{id}]` → `guardar_archivo(archivo, subfolder)` genera nombre único con `uuid` y guarda en `uploads/portadas/` o `uploads/contratos/`; la ruta relativa se almacena en la columna correspondiente de `propiedades`.
 
 ### 6.5 Vincular carpeta multimedia (carpeta de videos local)
-El usuario ingresa la ruta absoluta de Windows en el campo `carpeta_videos_local` de `NewPropertyModal` / `EditPropertyModal` → se guarda en `Propiedad.carpeta_videos_local`. Para abrirla: `PropertyModal` → `openLocalFolder(id)` → `POST /api/propiedades/{id}/abrir-carpeta` → backend valida que el directorio existe y ejecuta `subprocess.Popen(["explorer", ruta])`.
+En `NewPropertyModal` / `EditPropertyModal`, el usuario pulsa **📂 Examinar…** o escribe la ruta a mano en el campo `carpeta_videos_local`. Examinar sigue esta cadena: `FolderPicker` → `seleccionarCarpeta(valorActual)` → `POST /api/seleccionar-carpeta` → `subprocess.run([sys.executable, "selector_carpeta.py", ruta_inicial])`, sin shell → diálogo tkinter `askdirectory` → JSON `{"ruta"}` por stdout. La ruta elegida se guarda en `Propiedad.carpeta_videos_local`. Para abrirla: `PropertyModal` → `openLocalFolder(id)` → `POST /api/propiedades/{id}/abrir-carpeta` → backend valida que el directorio existe y ejecuta `subprocess.Popen(["explorer", ruta])`.
 
 ### 6.6 Cargar y previsualizar planilla
 `SpreadsheetModal` → `saveHojaCalculo(formData)` (por `ruta_local` o subiendo `.xlsx`/`.csv`) → `POST /api/hoja-calculo` → guarda la ruta en `models.Configuracion` (`clave="hoja_calculo_ruta"`) y devuelve `HojaCalculoInfo`. Luego `App.jsx` → `fetchHojaCalculo(sheetName)` → `GET /api/hoja-calculo` → `parse_hoja_calculo` lee encabezados y primeras filas con `openpyxl` (o `csv`) → `SpreadsheetPreview` renderiza la tabla y permite abrir el archivo en Excel con `openHojaCalculo()` → `POST /api/hoja-calculo/abrir` → `os.startfile(ruta)`.
@@ -164,7 +180,9 @@ El usuario ingresa la ruta absoluta de Windows en el campo `carpeta_videos_local
 | Lugar | Función | Qué formatea |
 |-------|---------|--------------|
 | `frontend/src/utils/formatters.js` | `formatCurrency(amount)` | Monto en pesos CLP, locale `es-CL`, sin decimales (ej. `$650.000`). Usado en `App.jsx`, `PropertyCard.jsx`, `PropertyModal.jsx`. |
-| `frontend/src/utils/formatters.js` | `formatDate(dateString, full)` | Fecha `YYYY-MM-DD` a formato español `es-CL` (corto: `15 mar 2025`; extendido con mes largo). Usado en `PropertyCard.jsx` y `PropertyModal.jsx`. |
+| `frontend/src/utils/formatters.js` | `formatDate(dateString)` | Fecha ISO `YYYY-MM-DD` → `dd/mm/aaaa` (ej. `15/03/2025`). Usado en `PropertyCard.jsx` y `PropertyModal.jsx`. |
+| `frontend/src/utils/formatters.js` | `isoToDisplay`, `displayToIso`, `maskDateInput` | Conversión ISO ⇄ dd/mm/aaaa (valida días reales y bisiestos) y máscara de escritura. Usadas por `DateInput.jsx`. |
+| `frontend/src/components/DateInput.jsx` | — | Entrada de fechas en formularios: el usuario ve dd/mm/aaaa y el estado y la API quedan en ISO. |
 | `frontend/src/utils/formatters.js` | `getAlertStyle(alerta)` | Colores de badge, borde, fondo y texto según semáforo (rojo/amarillo/naranja/verde). Usado en `PropertyCard.jsx`, `PropertyModal.jsx`, `Header.jsx`. |
 | `frontend/src/components/Header.jsx` | `Intl.DateTimeFormat('es-CL', ...)` | Fecha actual mostrada en la barra superior. |
 | `backend/main.py` | `parse_hoja_calculo` | Fechas de celdas Excel a `dd/mm/YYYY`; números con separador de miles y 2 decimales si es necesario. |
@@ -185,7 +203,7 @@ El usuario ingresa la ruta absoluta de Windows en el campo `carpeta_videos_local
 ## 9. Puntos de extensión / cómo modificar X
 
 ### Agregar un campo a la propiedad
-1. `backend/models.py`: añadir columna a `Propiedad` (ej. `arrendatario_nombre = Column(String, nullable=True)`). Nota: `models.Base.metadata.create_all` no altera tablas existentes en SQLite; en desarrollo se recomienda borrar `arriendos.db` para recrear, o hacer migración manual.
+1. `backend/models.py`: añadir la columna a `Propiedad` (nullable). **Y** declararla en `COLUMNAS_ADITIVAS` de `backend/migraciones.py`: `create_all` no altera tablas existentes, y la migración la agrega al arrancar, con respaldo previo `arriendos.backup-<fecha>.db`. **No** borres `arriendos.db`.
 2. `backend/schemas.py`: añadir el campo a `PropiedadBase` (y heredado por `PropiedadCreate`/`PropiedadResponse`).
 3. `backend/main.py`: añadir el parámetro `Form(...)` en `crear_propiedad` y `actualizar_propiedad`, y asignarlo al modelo.
 4. `frontend/src/components/NewPropertyModal.jsx` y `EditPropertyModal.jsx`: añadir el input al `formData` y al `FormData` enviado.

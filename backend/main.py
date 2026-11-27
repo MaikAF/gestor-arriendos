@@ -1,5 +1,7 @@
 import os
+import sys
 import csv
+import json
 import shutil
 import uuid
 import subprocess
@@ -15,10 +17,16 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
-from database import engine, get_db
+from database import engine, get_db, DB_PATH
+from migraciones import aplicar_migraciones
+from validaciones import validar_contacto, validar_dia_pago
+from pagos import calcular_aviso_pago
 
 # Inicializar base de datos y crear tablas automáticamente
 models.Base.metadata.create_all(bind=engine)
+
+# Aplicar migraciones aditivas
+aplicar_migraciones(engine, DB_PATH)
 
 app = FastAPI(title="Gestor Inmobiliario API", version="1.0.0")
 
@@ -288,6 +296,15 @@ def parse_hoja_calculo(file_path: Path, sheet_name: Optional[str] = None) -> dic
             "error": f"Error al procesar la hoja de cálculo: {str(e)}",
         }
 
+def _armar_respuesta(prop: models.Propiedad) -> schemas.PropiedadResponse:
+    """Convierte el modelo en PropiedadResponse con alerta, próxima fecha de pago y aviso de cobro."""
+    respuesta = schemas.PropiedadResponse.model_validate(prop)
+    respuesta.alerta = schemas.AlertaInfo(**calcular_alerta(prop.fecha_termino, prop.fecha_ultimo_ipc))
+    proxima, aviso = calcular_aviso_pago(prop.dia_pago, date.today())
+    respuesta.proxima_fecha_pago = proxima
+    respuesta.aviso_pago = schemas.AvisoPago(**aviso) if aviso else None
+    return respuesta
+
 @app.get("/api/propiedades", response_model=List[schemas.PropiedadResponse])
 def listar_propiedades(db: Session = Depends(get_db)):
     """
@@ -297,13 +314,7 @@ def listar_propiedades(db: Session = Depends(get_db)):
     respuesta = []
     
     for prop in propiedades:
-        # Calcular la alerta dinámica
-        alerta_data = calcular_alerta(prop.fecha_termino, prop.fecha_ultimo_ipc)
-        
-        # Validar y convertir objeto SQLAlchemy a modelo Pydantic
-        prop_response = schemas.PropiedadResponse.model_validate(prop)
-        prop_response.alerta = schemas.AlertaInfo(**alerta_data)
-        respuesta.append(prop_response)
+        respuesta.append(_armar_respuesta(prop))
         
     return respuesta
 
@@ -317,6 +328,10 @@ def crear_propiedad(
     carpeta_videos_local: Optional[str] = Form(None),
     foto_portada: Optional[UploadFile] = File(None),
     contrato_pdf: Optional[UploadFile] = File(None),
+    arrendatario_nombre: Optional[str] = Form(None),
+    arrendatario_telefono: Optional[str] = Form(None),
+    arrendatario_email: Optional[str] = Form(None),
+    dia_pago: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -331,6 +346,18 @@ def crear_propiedad(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Formato de fecha inválido (use YYYY-MM-DD). Detalle: {str(e)}"
+        )
+    
+    # Validar datos de contacto del arrendatario
+    try:
+        nom_arrend, tel_arrend, email_arrend = validar_contacto(
+            arrendatario_nombre, arrendatario_telefono, arrendatario_email
+        )
+        dia_pago_valor = validar_dia_pago(dia_pago)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
         )
 
     # Guardar archivos físicamente
@@ -352,20 +379,18 @@ def crear_propiedad(
         monto_arriendo=monto_arriendo,
         carpeta_videos_local=carpeta_videos_local,
         foto_portada=foto_rel,
-        contrato_pdf=contrato_rel
+        contrato_pdf=contrato_rel,
+        arrendatario_nombre=nom_arrend,
+        arrendatario_telefono=tel_arrend,
+        arrendatario_email=email_arrend,
+        dia_pago=dia_pago_valor
     )
     
     db.add(nueva_propiedad)
     db.commit()
     db.refresh(nueva_propiedad)
     
-    # Calcular la alerta para la respuesta
-    alerta_data = calcular_alerta(nueva_propiedad.fecha_termino, nueva_propiedad.fecha_ultimo_ipc)
-    
-    respuesta = schemas.PropiedadResponse.model_validate(nueva_propiedad)
-    respuesta.alerta = schemas.AlertaInfo(**alerta_data)
-    
-    return respuesta
+    return _armar_respuesta(nueva_propiedad)
 
 @app.delete("/api/propiedades/{id}", status_code=status.HTTP_200_OK)
 def eliminar_propiedad(id: int, db: Session = Depends(get_db)):
@@ -454,6 +479,10 @@ def actualizar_propiedad(
     contrato_pdf: Optional[UploadFile] = File(None),
     eliminar_foto: bool = Form(False),
     eliminar_contrato: bool = Form(False),
+    arrendatario_nombre: Optional[str] = Form(None),
+    arrendatario_telefono: Optional[str] = Form(None),
+    arrendatario_email: Optional[str] = Form(None),
+    dia_pago: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -465,7 +494,7 @@ def actualizar_propiedad(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No se encontró la propiedad con ID {id}"
         )
-
+    
     # Validar formato de fechas
     try:
         f_inicio = date.fromisoformat(fecha_inicio)
@@ -476,6 +505,18 @@ def actualizar_propiedad(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Formato de fecha inválido (use YYYY-MM-DD). Detalle: {str(e)}"
         )
+    
+    # Validar datos de contacto del arrendatario
+    try:
+        nom_arrend, tel_arrend, email_arrend = validar_contacto(
+            arrendatario_nombre, arrendatario_telefono, arrendatario_email
+        )
+        dia_pago_valor = validar_dia_pago(dia_pago)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
     propiedad.nombre = nombre
     propiedad.fecha_inicio = f_inicio
@@ -483,6 +524,10 @@ def actualizar_propiedad(
     propiedad.fecha_ultimo_ipc = f_ultimo_ipc
     propiedad.monto_arriendo = monto_arriendo
     propiedad.carpeta_videos_local = carpeta_videos_local.strip() if carpeta_videos_local else None
+    propiedad.arrendatario_nombre = nom_arrend
+    propiedad.arrendatario_telefono = tel_arrend
+    propiedad.arrendatario_email = email_arrend
+    propiedad.dia_pago = dia_pago_valor
 
     # Manejar foto de portada
     if eliminar_foto and propiedad.foto_portada:
@@ -527,10 +572,7 @@ def actualizar_propiedad(
     db.commit()
     db.refresh(propiedad)
 
-    alerta_data = calcular_alerta(propiedad.fecha_termino, propiedad.fecha_ultimo_ipc)
-    respuesta = schemas.PropiedadResponse.model_validate(propiedad)
-    respuesta.alerta = schemas.AlertaInfo(**alerta_data)
-    return respuesta
+    return _armar_respuesta(propiedad)
 
 # ==========================================
 # ENDPOINTS HOJA DE CÁLCULO / EXCEL
@@ -653,4 +695,53 @@ def abrir_hoja_calculo_local(db: Session = Depends(get_db)):
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"No se pudo abrir el archivo en el sistema. Detalle: {str(e2)}"
             )
+
+@app.post("/api/seleccionar-carpeta")
+def seleccionar_carpeta_endpoint(
+    ruta_inicial: Optional[str] = Form(None),
+):
+    """
+    Ejecuta el script selector_carpeta.py para abrir el diálogo nativo
+    de selección de carpeta en Windows.
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, str(BASE_DIR / "selector_carpeta.py")] +
+            ([ruta_inicial] if ruta_inicial else []),
+            capture_output=True,
+            text=True,
+            timeout=600
+        )
+        
+        if result.returncode != 0:
+            print(f"Error en selector_carpeta.py: {result.stderr}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Error al abrir el selector de carpetas"
+            )
+        
+        # Parsear el JSON de la última línea de stdout
+        try:
+            data = json.loads(result.stdout.strip().split('\n')[-1])
+            return {"ruta": data.get("ruta")}
+        except json.JSONDecodeError as e:
+            print(f"Error al parsear JSON: {result.stderr}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Respuesta inesperada del selector de carpetas"
+            )
+            
+    except subprocess.TimeoutExpired:
+        # 504 y no 408: algunos navegadores reintentan automáticamente ante un 408,
+        # lo que volvería a abrir el diálogo.
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Tiempo de espera agotado al seleccionar la carpeta"
+        )
+    except OSError as e:
+        print(f"No se pudo ejecutar selector_carpeta.py: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error al abrir el selector de carpetas"
+        )
 

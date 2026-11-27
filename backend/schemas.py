@@ -2,10 +2,15 @@ from pydantic import BaseModel, Field
 from datetime import date
 from typing import Optional, List, Any
 
+
 class AlertaInfo(BaseModel):
     color: str  # 'rojo', 'amarillo', 'naranja', 'verde'
     motivo: str
     urgente: bool
+
+class AvisoPago(BaseModel):
+    dias_restantes: int
+    mensaje: str
 
 class PropiedadBase(BaseModel):
     nombre: str
@@ -14,6 +19,10 @@ class PropiedadBase(BaseModel):
     fecha_ultimo_ipc: date
     monto_arriendo: float
     carpeta_videos_local: Optional[str] = None
+    arrendatario_nombre: Optional[str] = None
+    arrendatario_telefono: Optional[str] = None
+    arrendatario_email: Optional[str] = None
+    dia_pago: Optional[int] = None
 
 class PropiedadCreate(PropiedadBase):
     pass
@@ -23,6 +32,8 @@ class PropiedadResponse(PropiedadBase):
     foto_portada: Optional[str] = None
     contrato_pdf: Optional[str] = None
     alerta: Optional[AlertaInfo] = None
+    proxima_fecha_pago: Optional[date] = None
+    aviso_pago: Optional[AvisoPago] = None
 
     model_config = {
         "from_attributes": True

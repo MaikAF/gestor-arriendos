@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building, FileText, Folder, Calendar, ArrowRight, ShieldCheck, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Building, FileText, Folder, Calendar, ArrowRight, ShieldCheck, AlertCircle, AlertTriangle, User } from 'lucide-react';
 import { formatCurrency, formatDate, getAlertStyle } from '../utils/formatters';
 import { getMediaUrl } from '../services/api';
 
@@ -103,6 +103,34 @@ export default function PropertyCard({ property, onSelect }) {
               <span className="text-slate-800 font-bold">{formatDate(property.fecha_ultimo_ipc)}</span>
             </div>
           </div>
+
+          {/* AVISO / DÍA DE PAGO */}
+          {property.aviso_pago ? (
+            <div
+              className={`mt-3 px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
+                property.aviso_pago.dias_restantes === 0 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              <span aria-hidden="true">💰</span>
+              <span>{property.aviso_pago.mensaje}</span>
+            </div>
+          ) : (
+            property.dia_pago != null && (
+              <p className="mt-3 text-xs font-semibold text-slate-400">Cobro: día {property.dia_pago}</p>
+            )
+          )}
+
+          {/* ARRENDATARIO */}
+          {property.arrendatario_nombre && (
+            <div className="mt-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 text-slate-600 truncate">
+                <User className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate font-medium text-slate-700">
+                  {property.arrendatario_nombre}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* BOTÓN DE ACCIÓN RÁPIDA / VER DETALLE */}

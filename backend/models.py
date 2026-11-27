@@ -13,6 +13,10 @@ class Propiedad(Base):
     fecha_ultimo_ipc = Column(Date, nullable=False)
     monto_arriendo = Column(Float, nullable=False)
     carpeta_videos_local = Column(String, nullable=True)  # Ruta absoluta de Windows
+    arrendatario_nombre = Column(String, nullable=True)
+    arrendatario_telefono = Column(String, nullable=True)
+    arrendatario_email = Column(String, nullable=True)
+    dia_pago = Column(Integer, nullable=True)  # Día del mes (1-31) en que se cobra el arriendo
 
 class Configuracion(Base):
     __tablename__ = "configuraciones"

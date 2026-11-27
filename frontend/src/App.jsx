@@ -159,7 +159,8 @@ export default function App() {
       list = list.filter((p) =>
         p.nombre?.toLowerCase().includes(term) ||
         p.alerta?.motivo?.toLowerCase().includes(term) ||
-        p.carpeta_videos_local?.toLowerCase().includes(term)
+        p.carpeta_videos_local?.toLowerCase().includes(term) ||
+        p.arrendatario_nombre?.toLowerCase().includes(term)
       );
     }
 
@@ -299,7 +300,7 @@ export default function App() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por nombre de propiedad o estado..."
+              placeholder="Buscar por nombre de propiedad, arrendatario o estado..."
               className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-medium outline-none transition-all"
             />
           </div>

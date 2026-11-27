@@ -20,17 +20,17 @@ TAREAS (Tacha las ya realizadas, realiza una por iteración):
 
 -~~Redacción de README.md: El archivo docs/README.md es un documento con el objetivo de dar a entender la funcionalidad del proyecto y como se puede utilizar, describiendo los casos de uso y utilidades, está destinado para usuarios que buscan comprender como inicializarlo desde 0, comprendiendo sus dependencias y pasos a seguir, además de saber como utilizarlo a fondo. La tarea es redactar este documento para la comprensión del usuario.~~ (hecho 2026-11-27)
 
--Cambio de formato de fecha: El formato de fecha debe cambiar, actualmente el sistema utiliza mm/dd/aaaa y debe cambiar a dd/mm/aaaa.
+-~~Cambio de formato de fecha: El formato de fecha debe cambiar, actualmente el sistema utiliza mm/dd/aaaa y debe cambiar a dd/mm/aaaa.~~ (hecho 2026-11-27)
 
--Facilitar ruta de carpeta: Actualmente para agregar la carpeta de multimedia de una propiedad se debe copiar y pegar la ruta, si es posible, se debe facilitar esto, en vez copiar y pegar la ruta, poder hacer click en la carpeta destino para vincularla.
+-~~Facilitar ruta de carpeta: Actualmente para agregar la carpeta de multimedia de una propiedad se debe copiar y pegar la ruta, si es posible, se debe facilitar esto, en vez copiar y pegar la ruta, poder hacer click en la carpeta destino para vincularla.~~ (hecho 2026-11-27, modo ausente)
 
--Agregar datos de contacto de arrendatario: Al agregar o editar una propiedad, se deben incluir los datos del arrendatario, su nombre como dato obligatorio y su teléfono y correo como datos opcionales.
+-~~Agregar datos de contacto de arrendatario: Al agregar o editar una propiedad, se deben incluir los datos del arrendatario, su nombre como dato obligatorio y su teléfono y correo como datos opcionales.~~ (hecho 2026-11-27, modo ausente)
 
--Agregar día de pago: Al agregar o editar una propiedad, se debe incluir el día de pago, este día corresponde al momento de cada mes donde se debe de cobrar la renta, por ahora que el sistema avise que se aproxima la fecha de pago. Para que detecte si hubo pago debe de vincularse con la planilla y eso es un pendiente para otra iteración.
+-~~Agregar día de pago: Al agregar o editar una propiedad, se debe incluir el día de pago, este día corresponde al momento de cada mes donde se debe de cobrar la renta, por ahora que el sistema avise que se aproxima la fecha de pago. Para que detecte si hubo pago debe de vincularse con la planilla y eso es un pendiente para otra iteración.~~ (hecho 2026-11-27, modo ausente; la detección de pagos queda para la Tarea 7)
 
 -Vinculación con planilla: Se debe detectar la planilla excel para que las columnas se vinculen con la información manejada en el sistema, cosa de que cuando se modifique la planilla, la aplicación lo detecte y pregunte si también desea cambiar su información, también viceversa, cuando haya una modificación de datos de la aplicación o incluso borrado, preguntar si también borrarlo de la planilla, para agregar nueva data no hace falta. Esta tarea se puede manejar por varios enfoques, asi que es prudente consultar por diferentes alternativas, como incluir una base de datos, hacer una planilla nativa, etc. 
 
--Análisis de seguridad: Analizar el proyecto para detectar problemas de seguridad y sugerir cambios en pro de las buenas prácticas.
+-~~Análisis de seguridad: Analizar el proyecto para detectar problemas de seguridad y sugerir cambios en pro de las buenas prácticas.~~ (hecho 2026-11-27, modo ausente: informe en docs/analisis_seguridad.md; correcciones pendientes de aprobación)
 
 
 

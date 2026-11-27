@@ -4,7 +4,6 @@ import {
   Upload,
   Building,
   DollarSign,
-  Calendar,
   Folder,
   FileText,
   Image as ImageIcon,
@@ -13,6 +12,9 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { createPropiedad } from '../services/api';
+import DateInput from './DateInput';
+import FolderPicker from './FolderPicker';
+import { validarContacto, validarDiaPago } from '../utils/validaciones';
 
 export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToast }) {
   const [formData, setFormData] = useState({
@@ -22,6 +24,10 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
     fecha_termino: '',
     fecha_ultimo_ipc: '',
     carpeta_videos_local: '',
+    arrendatario_nombre: '',
+    arrendatario_telefono: '',
+    arrendatario_email: '',
+    dia_pago: '',
   });
 
   const [fotoPortada, setFotoPortada] = useState(null);
@@ -73,6 +79,22 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
       return;
     }
 
+    // Validación del contacto del arrendatario
+    const errorContacto = validarContacto({
+      nombre: formData.arrendatario_nombre,
+      telefono: formData.arrendatario_telefono,
+      email: formData.arrendatario_email,
+    });
+    if (errorContacto) {
+      setErrorMsg(errorContacto);
+      return;
+    }
+    const errorDiaPago = validarDiaPago(formData.dia_pago);
+    if (errorDiaPago) {
+      setErrorMsg(errorDiaPago);
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const dataToSend = new FormData();
@@ -91,6 +113,11 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
       if (contratoPdf) {
         dataToSend.append('contrato_pdf', contratoPdf);
       }
+      // Campos de arrendatario: siempre agregarlos, recortados
+      dataToSend.append('arrendatario_nombre', formData.arrendatario_nombre.trim());
+      dataToSend.append('arrendatario_telefono', formData.arrendatario_telefono.trim());
+      dataToSend.append('arrendatario_email', formData.arrendatario_email.trim());
+      dataToSend.append('dia_pago', String(formData.dia_pago).trim());
 
       const created = await createPropiedad(dataToSend);
       onShowToast({
@@ -192,18 +219,37 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
             </div>
           </div>
 
+          {/* Día de pago mensual */}
+          <div>
+            <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-2">
+              Día de Pago (1–31) *
+            </label>
+            <input
+              type="number"
+              name="dia_pago"
+              value={formData.dia_pago}
+              onChange={handleChange}
+              placeholder="Ej: 5"
+              min={1}
+              max={31}
+              step={1}
+              inputMode="numeric"
+              className="w-full sm:w-40 px-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-bold text-slate-800 text-base placeholder:text-slate-400"
+              required
+            />
+            <p className="text-xs text-slate-500 mt-1.5">Día del mes en que se cobra el arriendo. Si el mes no tiene ese día, se usa el último.</p>
+          </div>
+
           {/* Grid de 3 Fechas: Inicio, Término, Último IPC */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-2">
                 Fecha Inicio *
               </label>
-              <input
-                type="date"
+              <DateInput
                 name="fecha_inicio"
                 value={formData.fecha_inicio}
                 onChange={handleChange}
-                className="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-bold text-slate-800 text-sm"
                 required
               />
             </div>
@@ -212,12 +258,10 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
               <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-2">
                 Fecha Término *
               </label>
-              <input
-                type="date"
+              <DateInput
                 name="fecha_termino"
                 value={formData.fecha_termino}
                 onChange={handleChange}
-                className="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-bold text-slate-800 text-sm"
                 required
               />
             </div>
@@ -226,12 +270,10 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
               <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-2">
                 Fecha Último IPC *
               </label>
-              <input
-                type="date"
+              <DateInput
                 name="fecha_ultimo_ipc"
                 value={formData.fecha_ultimo_ipc}
                 onChange={handleChange}
-                className="w-full px-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-bold text-slate-800 text-sm"
                 required
               />
             </div>
@@ -242,17 +284,74 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
             <label className="block text-xs font-black uppercase tracking-wider text-indigo-900">
               📁 Ruta de Carpeta en PC (Videos / Evidencias)
             </label>
-            <input
-              type="text"
+            <FolderPicker
               name="carpeta_videos_local"
               value={formData.carpeta_videos_local}
               onChange={handleChange}
               placeholder="C:\Videos_Propiedades\Depto 1"
-              className="w-full px-4 py-3 rounded-xl bg-white border border-indigo-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 transition-all font-mono text-sm text-slate-800 placeholder:text-slate-400"
+              inputClassName="w-full px-4 py-3 rounded-xl bg-white border border-indigo-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 transition-all font-mono text-sm text-slate-800 placeholder:text-slate-400"
+              onError={(mensaje) => setErrorMsg(mensaje)}
             />
             <p className="text-xs text-indigo-700 font-medium">
               Esta ruta permitirá abrir la carpeta directamente en el explorador de Windows al presionar el botón en la ficha.
             </p>
+          </div>
+
+          {/* 👤 Arrendatario */}
+          <div className="bg-green-50/50 p-4 rounded-2xl border border-green-100 space-y-3">
+            <h3 className="text-xs font-black uppercase tracking-wider text-green-800">
+              👤 Arrendatario
+            </h3>
+
+            {/* Nombre del Arrendatario * */}
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-green-700 mb-2">
+                Nombre del Arrendatario *
+              </label>
+              <input
+                type="text"
+                name="arrendatario_nombre"
+                value={formData.arrendatario_nombre}
+                onChange={handleChange}
+                placeholder="Ej: María González"
+                maxLength={120}
+                required
+                autoComplete="off"
+                className="w-full px-4 py-3.5 rounded-2xl bg-white border border-green-300 focus:bg-white focus:border-green-600 focus:ring-4 focus:ring-green-100 transition-all font-semibold text-slate-800 text-base placeholder:text-slate-400"
+              />
+            </div>
+
+            {/* Teléfono */}
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-green-700 mb-2">
+                Teléfono
+              </label>
+              <input
+                type="tel"
+                name="arrendatario_telefono"
+                value={formData.arrendatario_telefono}
+                onChange={handleChange}
+                placeholder="+56 9 1234 5678"
+                maxLength={30}
+                className="w-full px-4 py-3.5 rounded-2xl bg-white border border-green-300 focus:bg-white focus:border-green-600 focus:ring-4 focus:ring-green-100 transition-all font-semibold text-slate-800 text-base placeholder:text-slate-400"
+              />
+            </div>
+
+            {/* Correo */}
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-green-700 mb-2">
+                Correo
+              </label>
+              <input
+                type="email"
+                name="arrendatario_email"
+                value={formData.arrendatario_email}
+                onChange={handleChange}
+                placeholder="correo@ejemplo.cl"
+                maxLength={254}
+                className="w-full px-4 py-3.5 rounded-2xl bg-white border border-green-300 focus:bg-white focus:border-green-600 focus:ring-4 focus:ring-green-100 transition-all font-semibold text-slate-800 text-base placeholder:text-slate-400"
+              />
+            </div>
           </div>
 
           {/* Selectores de archivos: Foto de portada y Contrato PDF */}

@@ -1,6 +1,7 @@
 # Pendientes (hallazgos fuera de alcance)
 
 ## Seguridad (detectados en la revisión de la Tarea 1, 2026-11-26; insumo para la tarea "Análisis de seguridad")
+
 - **Datos personales en git:** `backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` (llevan un nombre real en el nombre del archivo) y `frontend/.env` están en seguimiento en git. Hay que sacarlos del índice y agregarlos a `.gitignore`. Para purgarlos del historial hace falta reescribirlo, algo irreversible que debe decidir el usuario.
 - **`shell=True` con una ruta controlada por el usuario:** el respaldo de `abrir_hoja_calculo_local` en `backend/main.py:649` ejecuta `subprocess.Popen(["cmd","/c","start","",ruta], shell=True)`. La ruta viene de la BD y la escribe el usuario, así que hay riesgo de inyección de comandos.
 - **Exposición en red:** uvicorn escucha en `--host 0.0.0.0` (`start-backend.bat`) y el CORS permite `allow_origins=["*"]` con `allow_credentials=True`. Cualquier equipo de la LAN, o cualquier web abierta en el navegador, puede listar, borrar o editar propiedades y disparar la apertura de carpetas y archivos. Sugerencia: usar `127.0.0.1` y aceptar como origen solo `http://localhost:3000`.
@@ -8,9 +9,32 @@
 - **Datos de prueba:** `Control_Arriendos_Ejemplo.xlsx` en la raíz. Revisar que no tenga datos reales.
 
 ## Otros
+
 - **README duplicado:** `README.md` de la raíz aparece borrado (`D README.md`) y la documentación se movió a `docs/README.md`. Confirmar si es intencional.
 
 ## Detectados en la revisión de la Tarea 2 (2026-11-27)
+
 - **Ruta fija en `create-shortcut.ps1`:** `$ProjectDir = "C:\dev\gestor-arriendos"` está escrita a mano, y el `Gestor Inmobiliario.lnk` en seguimiento apunta ahí. Sugerencia: calcularla con `$PSScriptRoot` y sacar el `.lnk` del repositorio.
 - **Sin script de instalación:** ningún script crea `backend\venv` ni ejecuta `npm install`. Un `install.bat` simplificaría el arranque desde cero.
 - **`start-backend.bat` no valida el venv:** si `backend\venv` no existe, falla con un error poco claro. Podría comprobarlo y mostrar un mensaje con la instrucción de instalación.
+
+## Detectados en la revisión de la Tarea 3 (2026-11-27)
+
+- **Estilo de los campos de fecha en `EditPropertyModal`:** los demás inputs de ese modal usan `py-2.5 text-xs border-slate-200`, y `DateInput` usa el estilo de `NewPropertyModal` (`py-3 text-sm border-slate-300`), así que se ven un poco más grandes. Se podría agregar un prop `className` o `size` a `DateInput`.
+- **Sin tests de componentes React:** solo hay tests de funciones puras (`node:test`). Probar `DateInput` requeriría agregar Vitest y Testing Library.
+
+## Detectados en la revisión de la Tarea 4 (2026-11-27)
+
+- **`POST /api/seleccionar-carpeta` se puede disparar desde fuera:** con CORS `*` y host `0.0.0.0`, cualquier página web abierta o cualquier equipo de la LAN puede hacer aparecer el diálogo en el PC. Va a la tarea de seguridad, junto con la restricción a `127.0.0.1` y al origen `localhost:3000`.
+- **~~No se puede vaciar la carpeta al editar~~** **(descartado en la Tarea 5b):** el hallazgo era incorrecto. Si el campo queda vacío no se envía, el `PUT` recibe `None` y guarda `None`, así que la carpeta sí se desvincula.
+- **El diálogo puede quedar detrás del navegador:** `-topmost` ayuda, pero Windows puede negarle el foco a un proceso de fondo. Se avisa en la UI. Una mejora posible es `root.lift()` + `root.focus_force()` antes del diálogo.
+
+## Proceso (incidente del 2026-11-27)
+
+- **Los workers de OpenCode ejecutaron git destructivo en el working tree compartido** (`git stash` confirmado; también un `checkout` o `restore` probable). Sugerencias: (1) cada worker en su propio worktree (`--worktree new-child`); (2) hacer commits WIP en una rama antes de delegar; (3) evaluar si Orca u OpenCode pueden bloquear comandos `git` de escritura para los workers.
+
+## Descubrimientos en pruebas manuales:
+
+- El nombre del excel aparece como **aebbad35-ea5f-486e-b28b-b457ee6d0cb1_ARRIENDOS 2025 MIGUEL IGNACIO.xlsx,** el cual no es su nombre de archivo y entorpece la vista.
+- 
+

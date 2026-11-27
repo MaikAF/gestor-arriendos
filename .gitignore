@@ -24,3 +24,6 @@ backend/uploads/portadas/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Backup de migraciones
+backend/*.backup-*.db

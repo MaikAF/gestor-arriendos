@@ -4,7 +4,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_URL = f"sqlite:///{BASE_DIR / 'arriendos.db'}"
+DB_PATH = BASE_DIR / 'arriendos.db'
+DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 # check_same_thread: False is needed for SQLite to run in multithreaded environments like FastAPI
 engine = create_engine(

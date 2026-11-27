@@ -129,23 +129,27 @@ Cierra las ventanas de consola **"Backend - Gestor Inmobiliario"** y la del fron
 ### 5.1 Crear una propiedad
 
 1. Haz clic en **➕ Nueva Propiedad**, en la barra superior.
-2. Completa el nombre de la propiedad, el monto mensual del arriendo y las tres fechas: inicio, término del contrato y último reajuste IPC.
-3. (Opcional) Pega en el campo de carpeta local la ruta de la carpeta de videos o evidencias, por ejemplo `C:\Videos_Propiedades\Depto 1`. Para obtenerla, abre la carpeta en el Explorador de Windows, haz clic en la barra de direcciones y copia la ruta.
-4. (Opcional) Usa **Subir imagen** para la portada (JPG, PNG o WEBP) y **Subir contrato** para el PDF.
-5. Haz clic en **Guardar Propiedad**. La tarjeta aparecerá en el listado con su semáforo.
+2. Completa el nombre de la propiedad, el monto mensual del arriendo y las tres fechas: inicio, término del contrato y último reajuste IPC. Escribe las fechas como **dd/mm/aaaa** (las barras se agregan solas) o elígelas con el botón 📅. Si la fecha no existe, por ejemplo 31/04, el campo se marca en rojo como "Fecha inválida".
+3. En la sección **👤 Arrendatario**, escribe el **nombre del arrendatario**, que es obligatorio. El **teléfono** (por ejemplo `+56 9 1234 5678`) y el **correo** son opcionales.
+4. (Opcional) En el campo de carpeta, pulsa **📂 Examinar…** y elige en la ventana de Windows la carpeta de videos o evidencias. Esa ventana a veces se abre detrás del navegador: si no la ves, búscala en la barra de tareas. También puedes escribir o pegar la ruta a mano, por ejemplo `C:\Videos_Propiedades\Depto 1`.
+5. (Opcional) Usa **Subir imagen** para la portada (JPG, PNG o WEBP) y **Subir contrato** para el PDF.
+6. Indica el **Día de Pago (1–31)**, el día del mes en que se cobra el arriendo, que es obligatorio. Si un mes no tiene ese día (por ejemplo el 31 en febrero), se usa el último día del mes.
+7. Haz clic en **Guardar Propiedad**. La tarjeta aparecerá en el listado con su semáforo.
 
 ### 5.2 Ver el detalle de una propiedad
 
 Haz clic en una tarjeta para abrir su ficha. Ahí verás:
 
 - Las fechas de inicio, término y último reajuste IPC, y el monto.
+- El bloque **💰 Pago mensual**, con el día de cobro, la fecha del próximo cobro y el aviso, si corresponde.
+- El bloque **👤 Arrendatario**, con el nombre, el teléfono y el correo. El teléfono y el correo son enlaces: al hacer clic se abre la app de llamadas o de correo. Las propiedades creadas antes de esta versión muestran "Sin registrar".
 - La **foto de portada** y la **vista previa del contrato**, que puedes abrir con **Abrir en nueva pestaña**.
 - El botón **📁 Abrir Carpeta de Videos en PC**, que abre la carpeta vinculada en el Explorador de Windows.
 
 ### 5.3 Editar una propiedad
 
 1. En la ficha, haz clic en **Editar Datos**.
-2. Modifica los campos que necesites. Puedes cambiar la imagen (**Cambiar Imagen**), quitar la foto (**Eliminar foto de portada**) o quitar o reemplazar el contrato.
+2. Modifica los campos que necesites. Si la propiedad no tenía arrendatario registrado, debes completar su nombre para poder guardar. Si vacías el teléfono o el correo, se borran. Puedes cambiar la imagen (**Cambiar Imagen**), quitar la foto (**Eliminar foto de portada**) o quitar o reemplazar el contrato.
 3. Haz clic en **Guardar Cambios**.
 
 ### 5.4 Eliminar una propiedad
@@ -167,9 +171,13 @@ En la ficha, haz clic en **Eliminar Propiedad** y confirma con **Sí, Eliminar**
 ### 5.6 Filtros, búsqueda y métricas
 
 - **Pestañas de la barra superior:** **Ver Todas** o **⚠️ Requieren Atención**. Esta última muestra solo las propiedades con alerta.
-- **Búsqueda:** escribe en *"Buscar por nombre de propiedad o estado..."* para filtrar mientras escribes.
+- **Búsqueda:** escribe en *"Buscar por nombre de propiedad, arrendatario o estado..."* para filtrar mientras escribes.
 - **Métricas** (parte superior): *Total Propiedades*, *Estado de Alertas* y *Recaudación Mensual Estimada*.
 - El botón de **refrescar** de la barra superior recarga el listado.
+
+### Aviso de día de pago
+
+Cuando faltan **5 días o menos** para el día de cobro, la tarjeta muestra un aviso 💰 en ámbar ("El pago vence en 3 días.", "El pago vence mañana.") o en rojo el mismo día ("Hoy es día de pago."). Si no hay aviso, la tarjeta muestra "Cobro: día N". Este aviso **no cambia el color del semáforo** y todavía no sabe si el pago ya se hizo: eso llegará con la vinculación a la planilla.
 
 ### 5.7 Significado del semáforo
 
@@ -240,4 +248,4 @@ Entra manualmente a <http://localhost:3000>.
 ## 8. Más información
 
 - Documentación técnica para desarrolladores (arquitectura, endpoints, modelo de datos y flujos): [`software_analisis.md`](software_analisis.md).
-- **Próximamente:** datos de contacto del arrendatario, aviso de día de pago, selector de carpeta y sincronización con la planilla.
+- **Próximamente:** sincronización con la planilla y detección automática de pagos.

@@ -12,7 +12,10 @@ import {
   CheckCircle,
   HardDrive,
   Loader2,
-  Pencil
+  Pencil,
+  User,
+  Phone,
+  Mail
 } from 'lucide-react';
 import { formatCurrency, formatDate, getAlertStyle } from '../utils/formatters';
 import { getMediaUrl, openLocalFolder, deletePropiedad } from '../services/api';
@@ -135,7 +138,7 @@ export default function PropertyModal({ property, onClose, onDeleteSuccess, onSh
                 <span>Fecha de Inicio</span>
               </div>
               <p className="text-xl font-extrabold text-slate-800">
-                {formatDate(property.fecha_inicio, true)}
+                {formatDate(property.fecha_inicio)}
               </p>
             </div>
 
@@ -145,7 +148,7 @@ export default function PropertyModal({ property, onClose, onDeleteSuccess, onSh
                 <span>Fecha de Término</span>
               </div>
               <p className="text-xl font-extrabold text-slate-800">
-                {formatDate(property.fecha_termino, true)}
+                {formatDate(property.fecha_termino)}
               </p>
             </div>
 
@@ -155,8 +158,90 @@ export default function PropertyModal({ property, onClose, onDeleteSuccess, onSh
                 <span>Último Reajuste IPC</span>
               </div>
               <p className="text-xl font-extrabold text-slate-800">
-                {formatDate(property.fecha_ultimo_ipc, true)}
+                {formatDate(property.fecha_ultimo_ipc)}
               </p>
+            </div>
+          </div>
+
+          {/* 💰 Pago mensual */}
+          <div className="bg-amber-50/50 rounded-2xl p-4 border border-amber-100">
+            <h3 className="text-xs font-black uppercase tracking-wider text-amber-800 mb-3">
+              💰 Pago mensual
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">Día de pago</p>
+                <p className="text-base font-semibold text-slate-900">
+                  {property.dia_pago != null ? `Día ${property.dia_pago} de cada mes` : (
+                    <span className="text-slate-400">Sin registrar</span>
+                  )}
+                </p>
+              </div>
+              {property.proxima_fecha_pago && (
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">Próximo cobro</p>
+                  <p className="text-base font-semibold text-slate-900">{formatDate(property.proxima_fecha_pago)}</p>
+                </div>
+              )}
+            </div>
+            {property.aviso_pago && (
+              <p
+                className={`mt-3 px-3 py-2 rounded-xl text-sm font-bold ${
+                  property.aviso_pago.dias_restantes === 0 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {property.aviso_pago.mensaje}
+              </p>
+            )}
+          </div>
+
+          {/* 👤 Arrendatario */}
+          <div className="bg-green-50/50 rounded-2xl p-4 border border-green-100">
+            <h3 className="text-xs font-black uppercase tracking-wider text-green-800 mb-3 flex items-center gap-2">
+              <User className="w-4 h-4" />
+              <span>Arrendatario</span>
+            </h3>
+
+            <div className="space-y-3">
+              {/* Nombre del Arrendatario */}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-green-700 mb-1">
+                  Nombre
+                </p>
+                <p className="text-base font-semibold text-slate-900">
+                  {property.arrendatario_nombre || (
+                    <span className="text-slate-400">Sin registrar</span>
+                  )}
+                </p>
+              </div>
+
+              {/* Teléfono */}
+              {property.arrendatario_telefono && (
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-green-700 mb-1 flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> Teléfono
+                  </p>
+                  <a
+                    href={`tel:${property.arrendatario_telefono.replace(/\s/g, '')}`}
+                    className="text-base font-semibold text-blue-600 hover:underline break-all"
+                  >
+                    {property.arrendatario_telefono}
+                  </a>
+                </div>
+              )}
+
+              {/* Email */}
+              {property.arrendatario_email && (
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-green-700 mb-1 flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> Correo
+                  </p>
+                  <a
+                    href={`mailto:${property.arrendatario_email}`}
+                    className="text-base font-semibold text-blue-600 hover:underline break-all"
+                  >
+                    {property.arrendatario_email}
+                  </a>
+                </div>
+              )}
             </div>
           </div>
 
