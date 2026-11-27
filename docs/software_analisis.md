@@ -1,0 +1,207 @@
+# Análisis de Software — Gestor de Arriendos
+
+Documento de arquitectura para desarrolladores y agentes. Permite entender el sistema y saber qué archivo tocar sin recorrer todo el repositorio.
+
+## 1. Resumen de arquitectura
+
+```
+frontend (React + Vite + Tailwind, puerto 3000)
+        ⇄  HTTP/JSON + FormData
+backend (FastAPI + SQLAlchemy, puerto 8000)
+        ⇄  SQLite (backend/arriendos.db)
+        ⇄  archivos en backend/uploads/{portadas, contratos, planillas}
+        ⇄  hoja de cálculo Excel/CSV local (ruta guardada en tabla configuraciones)
+```
+
+Capas:
+- **Frontend**: consume la API REST mediante `src/services/api.js`, renderiza tarjetas, modales y vista previa de planilla.
+- **Backend**: FastAPI expone endpoints REST, gestiona la base de datos SQLite, guarda archivos subidos, calcula alertas de contrato/IPC y puede abrir carpetas y archivos en Windows localmente.
+- **Almacenamiento**: `arriendos.db` para propiedades y configuración; `uploads/` para imágenes de portada, contratos PDF y planillas subidas.
+
+## 2. Stack y versiones
+
+| Capa | Tecnología | Versión | Fuente |
+|------|-----------|---------|--------|
+| Backend | FastAPI | 0.112.0 | `backend/requirements.txt` |
+| Servidor ASGI | uvicorn | 0.30.6 | `backend/requirements.txt` |
+| ORM | SQLAlchemy | 2.0.32 | `backend/requirements.txt` |
+| Validación | Pydantic | 2.8.2 | `backend/requirements.txt` |
+| Multipart (FormData) | python-multipart | 0.0.9 | `backend/requirements.txt` |
+| Excel | openpyxl | 3.1.5 | `backend/requirements.txt` |
+| Imágenes | Pillow | 12.3.0 | `backend/requirements.txt` |
+| Base de datos | SQLite | integrada | `backend/database.py` |
+| Frontend | React | ^18.3.1 | `frontend/package.json` |
+| Build tool | Vite | ^6.1.0 | `frontend/package.json` |
+| CSS | Tailwind CSS | ^3.4.17 | `frontend/package.json` |
+| Íconos | lucide-react | ^0.475.0 | `frontend/package.json` |
+
+## 3. Tabla archivo → responsabilidad
+
+### Backend (`backend/`)
+
+| Archivo | Responsabilidad |
+|---------|-----------------|
+| `main.py` | App FastAPI (~650 líneas): endpoints REST, cálculo de alertas (`calcular_alerta`), guardado de archivos (`guardar_archivo`), parseo de hoja de cálculo (`parse_hoja_calculo`), montado estático `/uploads`, CORS. |
+| `models.py` | Modelos SQLAlchemy: `Propiedad` (tabla `propiedades`) y `Configuracion` (tabla `configuraciones`). |
+| `schemas.py` | Esquemas Pydantic: `AlertaInfo`, `PropiedadBase`/`PropiedadCreate`/`PropiedadResponse`, `HojaCalculoInfo`. |
+| `database.py` | Engine SQLite (`arriendos.db`), `SessionLocal`, `Base`, dependencia `get_db`. |
+| `requirements.txt` | Dependencias de Python con versiones fijadas. |
+| `arriendos.db` | Base de datos SQLite (datos personales: no volcar en este documento). |
+| `uploads/` | Carpeta de almacenamiento de archivos subidos: `portadas/`, `contratos/`, `planillas/`. |
+
+### Frontend (`frontend/src/`)
+
+| Archivo | Responsabilidad |
+|---------|-----------------|
+| `main.jsx` | Punto de entrada React; monta `<App />` en `#root` con `ReactDOM.createRoot`. |
+| `App.jsx` | Componente principal: estado de propiedades, carga de datos, filtros (todos / atención), búsqueda, métricas (total, alertas, recaudación), vista previa de planilla y orchestración de modales. |
+| `index.css` | Tailwind directives (`@tailwind base/components/utilities`) y estilos custom (scrollbar, animaciones). |
+| `components/Header.jsx` | Barra superior tipo kiosco: logo, fecha, pestañas de filtro, botón refrescar, botón nueva propiedad. |
+| `components/PropertyCard.jsx` | Tarjeta de propiedad en grid: semáforo de alerta, foto de portada, monto, fechas, indicador de contrato/carpeta local. |
+| `components/PropertyModal.jsx` | Ficha detalle de propiedad: fechas, monto, visor de portada y PDF contrato, botón abrir carpeta en PC, eliminar y editar. |
+| `components/NewPropertyModal.jsx` | Formulario para crear propiedad: nombre, monto, 3 fechas, carpeta local, foto de portada, contrato PDF. Llama a `createPropiedad`. |
+| `components/EditPropertyModal.jsx` | Formulario para editar propiedad: mismos campos + opciones eliminar foto/contrato. Llama a `updatePropiedad`. |
+| `components/SpreadsheetPreview.jsx` | Vista previa de hoja de cálculo vinculada: tabla de encabezados/filas, botón abrir en PC, cambiar/desvincular. |
+| `components/SpreadsheetModal.jsx` | Modal para vincular hoja de cálculo por ruta local o subiendo archivo .xlsx/.csv. Llama a `saveHojaCalculo`. |
+| `components/Toast.jsx` | Notificaciones temporales (éxito, error, advertencia, info). |
+| `services/api.js` | Capa de consumo de API: `fetchPropiedades`, `createPropiedad`, `deletePropiedad`, `openLocalFolder`, `getMediaUrl`, `updatePropiedad`, `fetchHojaCalculo`, `saveHojaCalculo`, `deleteHojaCalculo`, `openHojaCalculo`. |
+| `utils/formatters.js` | Formateo de moneda (`formatCurrency`, CLP es-CL), fechas (`formatDate`) y estilos de semáforo (`getAlertStyle`). |
+
+### Scripts de la raíz
+
+| Archivo | Responsabilidad |
+|---------|-----------------|
+| `start-all.bat` | Inicia backend y frontend en terminales independientes (`start` a `start-backend.bat` y `start-frontend.bat`). |
+| `start-app.bat` | Lanzador: verifica puertos 8000 y 3000 con `netstat`, inicia los que faltan y abre el navegador en `http://localhost:3000`. |
+| `start-backend.bat` | Entra a `backend/`, activa `venv\Scripts\activate.bat` y ejecuta `uvicorn main:app --reload --host 0.0.0.0 --port 8000`. |
+| `start-frontend.bat` | Entra a `frontend/` y ejecuta `npm run dev` (Vite, puerto 3000). |
+| `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. |
+
+## 4. Modelo de datos
+
+Desde `backend/models.py` y `backend/schemas.py`.
+
+### Tabla `propiedades` (modelo `Propiedad`)
+
+| Campo | Tipo | Nulo | Descripción |
+|-------|------|------|-------------|
+| `id` | Integer (PK, autoincrement) | No | Identificador de la propiedad. |
+| `nombre` | String | No | Nombre/identificador de la propiedad. |
+| `foto_portada` | String | Sí | Ruta relativa dentro de `uploads/` (ej. `portadas/<uuid>.jpg`). |
+| `contrato_pdf` | String | Sí | Ruta relativa dentro de `uploads/` (ej. `contratos/<uuid>.pdf`). |
+| `fecha_inicio` | Date | No | Fecha de inicio del contrato. |
+| `fecha_termino` | Date | No | Fecha de término del contrato (usada para alerta de vencimiento). |
+| `fecha_ultimo_ipc` | Date | No | Fecha del último reajuste IPC (usada para alerta de IPC). |
+| `monto_arriendo` | Float | No | Canon de arriendo mensual. |
+| `carpeta_videos_local` | String | Sí | Ruta absoluta de Windows a la carpeta local de videos/evidencias. |
+
+### Tabla `configuraciones` (modelo `Configuracion`)
+
+| Campo | Tipo | Nulo | Descripción |
+|-------|------|------|-------------|
+| `id` | Integer (PK, autoincrement) | No | Identificador de configuración. |
+| `clave` | String (unique, index) | No | Clave de configuración (ej. `"hoja_calculo_ruta"`). |
+| `valor` | String | Sí | Valor de configuración (ej. ruta del archivo Excel/CSV). |
+
+### Esquemas de respuesta (Pydantic, `schemas.py`)
+
+- `AlertaInfo`: `color` (rojo/amarillo/naranja/verde), `motivo`, `urgente` (bool).
+- `PropiedadResponse`: campos de `PropiedadBase` + `id`, `foto_portada`, `contrato_pdf`, `alerta` (`AlertaInfo` opcional).
+- `HojaCalculoInfo`: `configurado`, `ruta`, `nombre`, `tamano`, `ultima_modificacion`, `hojas`, `hoja_activa`, `encabezados`, `filas`, `total_filas`, `total_columnas`, `error`.
+
+## 5. Endpoints (desde `backend/main.py`)
+
+Salida real de `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`:
+
+```
+291:@app.get("/api/propiedades", response_model=List[schemas.PropiedadResponse])
+310:@app.post("/api/propiedades", response_model=schemas.PropiedadResponse, status_code=status.HTTP_201_CREATED)
+370:@app.delete("/api/propiedades/{id}", status_code=status.HTTP_200_OK)
+399:@app.post("/api/propiedades/{id}/abrir-carpeta")
+444:@app.put("/api/propiedades/{id}", response_model=schemas.PropiedadResponse)
+539:@app.get("/api/hoja-calculo", response_model=schemas.HojaCalculoInfo)
+552:@app.post("/api/hoja-calculo", response_model=schemas.HojaCalculoInfo)
+614:@app.delete("/api/hoja-calculo")
+625:@app.post("/api/hoja-calculo/abrir")
+```
+
+| Método | Ruta | Propósito | Entrada | Salida |
+|--------|------|-----------|---------|--------|
+| GET | `/api/propiedades` | Lista todas las propiedades con alerta calculada dinámicamente. | — (sesión BD vía `Depends(get_db)`). | `List[PropiedadResponse]` |
+| POST | `/api/propiedades` | Crea una propiedad. | Form: `nombre`, `fecha_inicio`, `fecha_termino`, `fecha_ultimo_ipc` (YYYY-MM-DD), `monto_arriendo`, `carpeta_videos_local` (opcional), `foto_portada` (file opcional), `contrato_pdf` (file opcional). | `PropiedadResponse` (201) |
+| DELETE | `/api/propiedades/{id}` | Elimina propiedad y sus archivos asociados del disco. | Path: `id`. | `{"message": ...}` |
+| POST | `/api/propiedades/{id}/abrir-carpeta` | Abre la carpeta local de videos en el explorador de Windows. | Path: `id`. | `{"message": ...}` |
+| PUT | `/api/propiedades/{id}` | Actualiza una propiedad (puede reemplazar/eliminar archivos adjuntos). | Path: `id`; Form: igual a crear + `eliminar_foto`, `eliminar_contrato`. | `PropiedadResponse` |
+| GET | `/api/hoja-calculo` | Devuelve info y vista previa de la hoja de cálculo vinculada. | Query: `hoja` (opcional, nombre de pestaña). | `HojaCalculoInfo` |
+| POST | `/api/hoja-calculo` | Vincula una hoja de cálculo por ruta local o subiendo archivo. | Form: `ruta_local` (opcional) o `archivo` (file .xlsx/.csv). | `HojaCalculoInfo` |
+| DELETE | `/api/hoja-calculo` | Desvincula la hoja de cálculo configurada. | — | `{"message": ...}` |
+| POST | `/api/hoja-calculo/abrir` | Abre la hoja de cálculo en el programa predeterminado de Windows (Excel). | — | `{"message": ...}` |
+
+## 6. Flujos principales
+
+Cada flujo indica: **Componente → función de `api.js` → endpoint → modelo**.
+
+### 6.1 Crear propiedad
+`NewPropertyModal` (formulario nombre, monto, 3 fechas, carpeta local, foto de portada, contrato PDF) → `createPropiedad(formData)` → `POST /api/propiedades` → `models.Propiedad` insertado con `db.commit()`; archivos guardados por `guardar_archivo` en `uploads/portadas/` y `uploads/contratos/`.
+
+### 6.2 Editar propiedad
+`EditPropertyModal` → `updatePropiedad(id, formData)` → `PUT /api/propiedades/{id}` → actualiza `models.Propiedad` existente; soporte para `eliminar_foto` / `eliminar_contrato` que borra el archivo físico antes de sobrescribir.
+
+### 6.3 Eliminar propiedad
+`PropertyModal` → `deletePropiedad(id)` → `DELETE /api/propiedades/{id}` → borra físicamente `foto_portada` y `contrato_pdf` si existen, luego elimina el registro de la base de datos.
+
+### 6.4 Subir portada y contrato
+Ambos flujos pasan por el campo file `foto_portada` / `contrato_pdf` en `NewPropertyModal` / `EditPropertyModal` → `createPropiedad` / `updatePropiedad` → `POST`/`PUT /api/propiedades[/{id}]` → `guardar_archivo(archivo, subfolder)` genera nombre único con `uuid` y guarda en `uploads/portadas/` o `uploads/contratos/`; la ruta relativa se almacena en la columna correspondiente de `propiedades`.
+
+### 6.5 Vincular carpeta multimedia (carpeta de videos local)
+El usuario ingresa la ruta absoluta de Windows en el campo `carpeta_videos_local` de `NewPropertyModal` / `EditPropertyModal` → se guarda en `Propiedad.carpeta_videos_local`. Para abrirla: `PropertyModal` → `openLocalFolder(id)` → `POST /api/propiedades/{id}/abrir-carpeta` → backend valida que el directorio existe y ejecuta `subprocess.Popen(["explorer", ruta])`.
+
+### 6.6 Cargar y previsualizar planilla
+`SpreadsheetModal` → `saveHojaCalculo(formData)` (por `ruta_local` o subiendo `.xlsx`/`.csv`) → `POST /api/hoja-calculo` → guarda la ruta en `models.Configuracion` (`clave="hoja_calculo_ruta"`) y devuelve `HojaCalculoInfo`. Luego `App.jsx` → `fetchHojaCalculo(sheetName)` → `GET /api/hoja-calculo` → `parse_hoja_calculo` lee encabezados y primeras filas con `openpyxl` (o `csv`) → `SpreadsheetPreview` renderiza la tabla y permite abrir el archivo en Excel con `openHojaCalculo()` → `POST /api/hoja-calculo/abrir` → `os.startfile(ruta)`.
+
+## 7. Formateo de fechas y moneda
+
+| Lugar | Función | Qué formatea |
+|-------|---------|--------------|
+| `frontend/src/utils/formatters.js` | `formatCurrency(amount)` | Monto en pesos CLP, locale `es-CL`, sin decimales (ej. `$650.000`). Usado en `App.jsx`, `PropertyCard.jsx`, `PropertyModal.jsx`. |
+| `frontend/src/utils/formatters.js` | `formatDate(dateString, full)` | Fecha `YYYY-MM-DD` a formato español `es-CL` (corto: `15 mar 2025`; extendido con mes largo). Usado en `PropertyCard.jsx` y `PropertyModal.jsx`. |
+| `frontend/src/utils/formatters.js` | `getAlertStyle(alerta)` | Colores de badge, borde, fondo y texto según semáforo (rojo/amarillo/naranja/verde). Usado en `PropertyCard.jsx`, `PropertyModal.jsx`, `Header.jsx`. |
+| `frontend/src/components/Header.jsx` | `Intl.DateTimeFormat('es-CL', ...)` | Fecha actual mostrada en la barra superior. |
+| `backend/main.py` | `parse_hoja_calculo` | Fechas de celdas Excel a `dd/mm/YYYY`; números con separador de miles y 2 decimales si es necesario. |
+| `backend/main.py` | `calcular_alerta` | Calcula días para vencer y meses desde último IPC para el motivo de alerta (texto en español). |
+
+## 8. Configuración
+
+| Elemento | Valor / detalle |
+|----------|-----------------|
+| Puerto backend | `8000` (`start-backend.bat`, uvicorn `--port 8000`, host `0.0.0.0`). |
+| Puerto frontend | `3000` (Vite dev, `start-frontend.bat`, `start-app.bat` abre `localhost:3000`). |
+| CORS | `CORSMiddleware` con `allow_origins=["*"]`, `allow_credentials=True`, `allow_methods=["*"]`, `allow_headers=["*"]` (desarrollo local). |
+| Variable de entorno frontend | `VITE_API_URL` (default `http://localhost:8000`); definido en `frontend/.env.example` (el `.env` real no se lee ni se publica por contener datos del entorno). |
+| Base de datos | SQLite en `backend/arriendos.db`; `database.py` construye `DATABASE_URL = f"sqlite:///{BASE_DIR / 'arriendos.db'}"` con `check_same_thread=False`. |
+| Almacenamiento archivos | `backend/uploads/` con subcarpetas `portadas/`, `contratos/`, `planillas/`. Servidos estáticamente en `/uploads`. |
+| Hoja de cálculo | Ruta guardada en tabla `configuraciones` (`clave="hoja_calculo_ruta"`); puede ser ruta local de Windows o archivo subido a `uploads/planillas/`. |
+
+## 9. Puntos de extensión / cómo modificar X
+
+### Agregar un campo a la propiedad
+1. `backend/models.py`: añadir columna a `Propiedad` (ej. `arrendatario_nombre = Column(String, nullable=True)`). Nota: `models.Base.metadata.create_all` no altera tablas existentes en SQLite; en desarrollo se recomienda borrar `arriendos.db` para recrear, o hacer migración manual.
+2. `backend/schemas.py`: añadir el campo a `PropiedadBase` (y heredado por `PropiedadCreate`/`PropiedadResponse`).
+3. `backend/main.py`: añadir el parámetro `Form(...)` en `crear_propiedad` y `actualizar_propiedad`, y asignarlo al modelo.
+4. `frontend/src/components/NewPropertyModal.jsx` y `EditPropertyModal.jsx`: añadir el input al `formData` y al `FormData` enviado.
+5. `frontend/src/components/PropertyCard.jsx` / `PropertyModal.jsx`: mostrar el nuevo campo donde corresponda.
+
+### Agregar un endpoint
+1. Definir la función en `backend/main.py` con el decorador `@app.get/post/put/delete`.
+2. Usar `Depends(get_db)` para acceso a BD y retornar un esquema de `schemas.py`.
+3. (Opcional) Añadir la función de consumo en `frontend/src/services/api.js` y llamarla desde el componente de React.
+
+### Cambiar el formato de fecha/moneda
+Editar `frontend/src/utils/formatters.js` (`formatDate`, `formatCurrency`, `getAlertStyle`); los cambios se reflejan automáticamente en todos los componentes que las importan.
+
+### Cambiar puerto o CORS
+Editar `start-backend.bat` (puerto uvicorn) y `main.py` (CORS `allow_origins`); actualizar `VITE_API_URL` si cambia el puerto del backend.
+
+---
+
+_Nota de alcance: este documento no contiene datos personales (nombres, direcciones, montos reales) de `backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` ni `frontend/.env`. Se describe solo propósito y esquema._
