@@ -30,7 +30,7 @@ TAREAS (Tacha las ya realizadas, realiza una por iteración):
 
 -Vinculación con planilla: Se debe detectar la planilla excel para que las columnas se vinculen con la información manejada en el sistema, cosa de que cuando se modifique la planilla, la aplicación lo detecte y pregunte si también desea cambiar su información, también viceversa, cuando haya una modificación de datos de la aplicación o incluso borrado, preguntar si también borrarlo de la planilla, para agregar nueva data no hace falta. Esta tarea se puede manejar por varios enfoques, asi que es prudente consultar por diferentes alternativas, como incluir una base de datos, hacer una planilla nativa, etc. 
 
--~~Análisis de seguridad: Analizar el proyecto para detectar problemas de seguridad y sugerir cambios en pro de las buenas prácticas.~~ (hecho 2026-11-27, modo ausente: informe en docs/analisis_seguridad.md; correcciones pendientes de aprobación)
+-~~Análisis de seguridad: Analizar el proyecto para detectar problemas de seguridad y sugerir cambios en pro de las buenas prácticas.~~ (hecho 2026-11-27, modo ausente: informe en docs/analisis_seguridad.md; correcciones pendientes de aprobación).
 
 
 
