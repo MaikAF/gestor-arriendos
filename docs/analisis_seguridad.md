@@ -41,7 +41,7 @@
 **Riesgo:** el remoto es `github.com/MaikAF/gestor-arriendos`. **No se pudo verificar si el repositorio es público**, porque `gh` no está instalado. Si lo es, esos datos ya están expuestos, y siguen en el historial aunque borres los archivos.
 
 **Corrección:**
-1. *Reversible:* `git rm --cached backend/arriendos.db "backend/uploads/planillas/*.xlsx" frontend/.env` y agregar al `.gitignore` las líneas `backend/arriendos.db`, `backend/uploads/planillas/*`, `frontend/.env` y `backend/*.backup-*.db` (esta última ya está).
+1. ~~*Reversible:* `git rm --cached backend/arriendos.db "backend/uploads/planillas/*.xlsx" frontend/.env` y agregar al `.gitignore` las líneas `backend/arriendos.db`, `backend/uploads/planillas/*`, `frontend/.env` y `backend/*.backup-*.db` (esta última ya está).~~ **Hecho 2026-11-28:** salieron del índice (siguen en el disco) y el `.gitignore` ignora `backend/*.db`, `backend/uploads/planillas/*` (salvo `.gitkeep`) y `.env` (salvo `.env.example`).
 2. *Irreversible, tu decisión:* purgar el historial con `git filter-repo --path backend/arriendos.db --path backend/uploads/planillas --path frontend/.env --invert-paths` y luego hacer `push --force`. Si el repositorio fue público, considera que los datos ya pudieron copiarse.
 3. Hacer el repositorio **privado** en GitHub, si no lo es.
 

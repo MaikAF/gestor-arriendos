@@ -18,6 +18,13 @@ backend/uploads/contratos/*
 !backend/uploads/contratos/.gitkeep
 backend/uploads/portadas/*
 !backend/uploads/portadas/.gitkeep
+backend/uploads/planillas/*
+!backend/uploads/planillas/.gitkeep
+
+# Datos personales y configuración local (no versionar)
+backend/*.db
+.env
+!.env.example
 
 # IDEs & System
 .vscode/

@@ -2,7 +2,8 @@
 
 ## Seguridad (detectados en la revisión de la Tarea 1, 2026-11-26; insumo para la tarea "Análisis de seguridad")
 
-- **Datos personales en git:** `backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` (llevan un nombre real en el nombre del archivo) y `frontend/.env` están en seguimiento en git. Hay que sacarlos del índice y agregarlos a `.gitignore`. Para purgarlos del historial hace falta reescribirlo, algo irreversible que debe decidir el usuario.
+- ~~**Datos personales en git:** `backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` (llevan un nombre real en el nombre del archivo) y `frontend/.env` están en seguimiento en git. Hay que sacarlos del índice y agregarlos a `.gitignore`.~~ (hecho 2026-11-28: fuera del índice, siguen en el disco, y ahora ignorados.)
+- **Purga del historial (decisión del usuario):** los archivos anteriores siguen en los commits ya hechos y en el remoto. Para borrarlos hay que reescribir el historial (`git filter-repo ... --invert-paths` + `push --force`), y eso es irreversible. Ver `docs/analisis_seguridad.md`, hallazgo 1.
 - **`shell=True` con una ruta controlada por el usuario:** el respaldo de `abrir_hoja_calculo_local` en `backend/main.py:649` ejecuta `subprocess.Popen(["cmd","/c","start","",ruta], shell=True)`. La ruta viene de la BD y la escribe el usuario, así que hay riesgo de inyección de comandos.
 - **Exposición en red:** uvicorn escucha en `--host 0.0.0.0` (`start-backend.bat`) y el CORS permite `allow_origins=["*"]` con `allow_credentials=True`. Cualquier equipo de la LAN, o cualquier web abierta en el navegador, puede listar, borrar o editar propiedades y disparar la apertura de carpetas y archivos. Sugerencia: usar `127.0.0.1` y aceptar como origen solo `http://localhost:3000`.
 - **Validación de rutas:** `ruta_local` (hoja de cálculo) y `carpeta_videos_local` aceptan cualquier ruta del disco, y `guardar_archivo` usa la extensión que envía el cliente sin validarla para portadas y contratos.
