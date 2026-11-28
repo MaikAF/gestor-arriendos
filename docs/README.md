@@ -118,6 +118,8 @@ La primera vez el frontend puede tardar unos segundos. Si la página no carga, e
 - **Aplicación:** <http://localhost:3000>
 - **Documentación de la API** (opcional, para usuarios avanzados): <http://localhost:8000/docs>
 
+Por seguridad, la app **solo funciona desde este PC**: el backend no acepta conexiones de otros equipos de la red ni peticiones de otras páginas web. Entra siempre por `localhost` o `127.0.0.1`, no por la IP del PC.
+
 ### Detener la aplicación
 
 Cierra las ventanas de consola **"Backend - Gestor Inmobiliario"** y la del frontend. Si usaste `start-app.bat`, están minimizadas en la barra de tareas. También puedes pulsar `Ctrl+C` dentro de cada una.

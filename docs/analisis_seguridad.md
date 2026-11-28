@@ -15,11 +15,11 @@
 | # | Severidad | Hallazgo | Decisión tuya |
 |---|---|---|---|
 | 1 | 🔴 Crítica | Datos personales versionados en git (`arriendos.db`, planillas con tu nombre en el archivo, `.env`) | **Sí**: purgar el historial es irreversible |
-| 2 | 🔴 Alta | La API escucha en `0.0.0.0` sin autenticación: cualquiera en tu red puede leer, editar o borrar todo | **Sí**: ¿usas la app desde otro dispositivo (tablet o "modo kiosco")? |
-| 3 | 🔴 Alta | CORS `*` con `allow_credentials=True`: cualquier web que visites puede operar la API | No (corrección segura) |
+| 2 | 🔴 Alta | ~~La API escucha en `0.0.0.0` sin autenticación: cualquiera en tu red puede leer, editar o borrar todo~~ **Corregido 2026-11-28** (solo este PC: `127.0.0.1`) | Respondido: solo este PC |
+| 3 | 🔴 Alta | ~~CORS `*` con `allow_credentials=True`: cualquier web que visites puede operar la API~~ **Corregido 2026-11-28** | No (corrección segura) |
 | 4 | 🟠 Media | ~~`shell=True` con una ruta controlada por el usuario en `abrir_hoja_calculo_local`~~ **Corregido 2026-11-28** | No |
 | 5 | 🟠 Media | Se suben archivos con la extensión que manda el cliente y se sirven en `/uploads` (posible XSS almacenado) | No |
-| 6 | 🟠 Media | Endpoints que abren programas o diálogos en el PC (`abrir-carpeta`, `hoja-calculo/abrir`, `seleccionar-carpeta`), alcanzables desde la red o desde webs | Se resuelve con 2 y 3 |
+| 6 | 🟠 Media | ~~Endpoints que abren programas o diálogos en el PC (`abrir-carpeta`, `hoja-calculo/abrir`, `seleccionar-carpeta`), alcanzables desde la red o desde webs~~ **Corregido 2026-11-28** con 2 y 3, más las verificaciones de `Origin` y `Host` | Se resuelve con 2 y 3 |
 | 7 | 🟠 Media | Dependencias con vulnerabilidades conocidas de DoS (starlette 0.37.2 y python-multipart 0.0.9) | No (actualizar y probar) |
 | 8 | 🟡 Baja | Sin límite de tamaño en las subidas | No |
 | 9 | 🟡 Baja | Los mensajes de error exponen rutas y excepciones internas (`detail=f"...{str(e)}"`) | No |
@@ -63,6 +63,12 @@
 **Riesgo:** cualquier página web que abras mientras la app corre puede hacer `fetch("http://localhost:8000/api/propiedades")`, leer tus datos y enviarlos a otro lado, o borrar propiedades con `DELETE`. Combinado con el punto 2, alcanza también a la red.
 
 **Corrección:** `allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"]`, `allow_credentials=False` (la app no usa cookies) y `allow_methods=["GET", "POST", "PUT", "DELETE"]`. El frontend no cambia: el proxy de Vite y `VITE_API_URL` siguen funcionando.
+
+**Estado (2026-11-28): corregido, junto con los puntos 2 y 6.** Las listas permitidas están en `backend/seguridad_red.py`. Ahora:
+- uvicorn escucha en `127.0.0.1`;
+- el CORS solo acepta `localhost`/`127.0.0.1` en los puertos 3000 y 8000, sin credenciales;
+- `TrustedHostMiddleware` acepta solo los hosts `localhost` y `127.0.0.1`, lo que frena el DNS rebinding;
+- el middleware `verificar_origen` devuelve 403 a cualquier petición con un `Origin` ajeno. Hace falta porque un `POST` con `FormData` es una petición "simple": el CORS no la bloquea y el servidor la ejecutaría igual.
 
 ### 4. 🟠 `shell=True` con una ruta controlada por el usuario
 **Evidencia:** `main.py:691` (`abrir_hoja_calculo_local`, respaldo si falla `os.startfile`) ejecuta `subprocess.Popen(["cmd", "/c", "start", "", ruta], shell=True)`. `ruta` viene de la BD y la escribe el usuario en `POST /api/hoja-calculo` (`ruta_local`). Solo se valida que el archivo exista.

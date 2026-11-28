@@ -48,6 +48,7 @@ Capas:
 | `selector_carpeta.py` | Script independiente (solo stdlib + tkinter): abre `filedialog.askdirectory` al frente y escribe `{"ruta": ...}` en stdout. `normalizar_ruta_inicial()` valida la carpeta inicial. Lo invoca `POST /api/seleccionar-carpeta`. |
 | `migraciones.py` | Migraciones aditivas al arrancar (`aplicar_migraciones(engine, DB_PATH)`, llamado en `main.py` tras `create_all`): detecta columnas faltantes de `COLUMNAS_ADITIVAS`, respalda la BD (`arriendos.backup-<fecha>.db`, ignorado en git) y ejecuta solo `ALTER TABLE ADD COLUMN` en una transacción. Idempotente. |
 | `validaciones.py` | `validar_contacto(nombre, telefono, email)`: normaliza y valida el contacto del arrendatario; lanza `ValueError` con mensaje en español (la API lo convierte en 400). | También `validar_dia_pago(valor)` → entero 1..31 (solo dígitos ASCII).
+| `seguridad_red.py` | Módulo puro: `ORIGENES_PERMITIDOS`, `HOSTS_PERMITIDOS` y `origen_permitido(origin)`. Si no hay `Origin`, devuelve `True`; si lo hay, exige que coincida exactamente con la lista. Lo usan el CORS, `TrustedHostMiddleware` y el middleware `verificar_origen` de `main.py`. Tests en `test_seguridad_red.py`. |
 | `pagos.py` | `proxima_fecha_pago(dia, hoy)` (ajusta al último día del mes y pasa al mes siguiente si ya pasó) y `calcular_aviso_pago(dia, hoy)` → `(fecha, {dias_restantes, mensaje} | None)`, con aviso si faltan 0 a `AVISO_PAGO_DIAS` (5) días. Tests en `test_pagos.py`. |
 | `test_migraciones.py`, `test_validaciones.py` | Tests `unittest` con BDs temporales (nunca importan `main`, que migraría la BD real). Ejecutar todos: `cd backend && python -m unittest test_validaciones test_migraciones test_selector_carpeta -v`. |
 | `test_selector_carpeta.py` | Tests `unittest` de `normalizar_ruta_inicial` (`cd backend && python -m unittest test_selector_carpeta -v`). No abren el diálogo. |
@@ -84,7 +85,7 @@ Capas:
 |---------|-----------------|
 | `start-all.bat` | Inicia backend y frontend en terminales independientes (`start` a `start-backend.bat` y `start-frontend.bat`). |
 | `start-app.bat` | Lanzador: verifica puertos 8000 y 3000 con `netstat`, inicia los que faltan y abre el navegador en `http://localhost:3000`. |
-| `start-backend.bat` | Entra a `backend/`, activa `venv\Scripts\activate.bat` y ejecuta `uvicorn main:app --reload --host 0.0.0.0 --port 8000`. |
+| `start-backend.bat` | Entra a `backend/`, activa `venv\Scripts\activate.bat` y ejecuta `uvicorn main:app --reload --host 127.0.0.1 --port 8000` (solo accesible desde este PC). |
 | `start-frontend.bat` | Entra a `frontend/` y ejecuta `npm run dev` (Vite, puerto 3000). |
 | `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. **Ojo:** usa la ruta fija `$ProjectDir = "C:\dev\gestor-arriendos"`. |
 
@@ -192,9 +193,9 @@ En `NewPropertyModal` / `EditPropertyModal`, el usuario pulsa **📂 Examinar…
 
 | Elemento | Valor / detalle |
 |----------|-----------------|
-| Puerto backend | `8000` (`start-backend.bat`, uvicorn `--port 8000`, host `0.0.0.0`). |
+| Puerto backend | `8000` (`start-backend.bat`, uvicorn `--port 8000`, host `127.0.0.1`). El proxy de Vite apunta a `http://127.0.0.1:8000`. |
 | Puerto frontend | `3000` (Vite dev, `start-frontend.bat`, `start-app.bat` abre `localhost:3000`). |
-| CORS | `CORSMiddleware` con `allow_origins=["*"]`, `allow_credentials=True`, `allow_methods=["*"]`, `allow_headers=["*"]` (desarrollo local). |
+| CORS y red | Listas en `seguridad_red.py`:<br>• `ORIGENES_PERMITIDOS`: `http://localhost` y `http://127.0.0.1`, puertos 3000 y 8000.<br>• `HOSTS_PERMITIDOS`: `localhost` y `127.0.0.1`.<br><br>En `main.py`:<br>• `CORSMiddleware` con esos orígenes, `allow_credentials=False`, métodos GET/POST/PUT/DELETE y header `Content-Type`.<br>• `TrustedHostMiddleware`: un `Host` ajeno recibe 400.<br>• Middleware `verificar_origen`: un `Origin` ajeno recibe 403 "Origen no permitido.". Las peticiones sin `Origin` pasan. |
 | Variable de entorno frontend | `VITE_API_URL` (default `http://localhost:8000`); definido en `frontend/.env.example` (el `.env` real no se lee ni se publica por contener datos del entorno). |
 | Base de datos | SQLite en `backend/arriendos.db`; `database.py` construye `DATABASE_URL = f"sqlite:///{BASE_DIR / 'arriendos.db'}"` con `check_same_thread=False`. |
 | Almacenamiento archivos | `backend/uploads/` con subcarpetas `portadas/`, `contratos/`, `planillas/`. Servidos estáticamente en `/uploads`. |
@@ -218,7 +219,7 @@ En `NewPropertyModal` / `EditPropertyModal`, el usuario pulsa **📂 Examinar…
 Editar `frontend/src/utils/formatters.js` (`formatDate`, `formatCurrency`, `getAlertStyle`); los cambios se reflejan automáticamente en todos los componentes que las importan.
 
 ### Cambiar puerto o CORS
-Editar `start-backend.bat` (puerto uvicorn) y `main.py` (CORS `allow_origins`); actualizar `VITE_API_URL` si cambia el puerto del backend.
+Editar `start-backend.bat` (puerto uvicorn) y `backend/seguridad_red.py` (`ORIGENES_PERMITIDOS`, `HOSTS_PERMITIDOS`, y sus tests en `test_seguridad_red.py`). Actualizar `VITE_API_URL` y el proxy de `frontend/vite.config.js` si cambia el puerto del backend.
 
 ---
 

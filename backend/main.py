@@ -22,6 +22,11 @@ from migraciones import aplicar_migraciones
 from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla
 from pagos import calcular_aviso_pago
 
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import JSONResponse
+
+from seguridad_red import ORIGENES_PERMITIDOS, HOSTS_PERMITIDOS, origen_permitido
+
 # Inicializar base de datos y crear tablas automáticamente
 models.Base.metadata.create_all(bind=engine)
 
@@ -40,14 +45,24 @@ PLANILLAS_DIR.mkdir(parents=True, exist_ok=True)
 # Montar carpeta '/uploads' para servir imágenes de portada y contratos PDF
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
-# Configuración de CORS activa para peticiones locales
+# CORS restringido: solo orígenes locales, sin credenciales
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Permite cualquier origen local/remoto para desarrollo
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=list(ORIGENES_PERMITIDOS),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Content-Type"],
 )
+
+# Host de confianza: solo este equipo
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(HOSTS_PERMITIDOS))
+
+
+@app.middleware("http")
+async def verificar_origen(request, call_next):
+    if not origen_permitido(request.headers.get("origin")):
+        return JSONResponse(status_code=403, content={"detail": "Origen no permitido."})
+    return await call_next(request)
 
 def calcular_alerta(fecha_termino: date, fecha_ultimo_ipc: date) -> dict:
     """

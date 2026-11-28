@@ -5,7 +5,7 @@
 - ~~**Datos personales en git:** `backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` (llevan un nombre real en el nombre del archivo) y `frontend/.env` están en seguimiento en git. Hay que sacarlos del índice y agregarlos a `.gitignore`.~~ (hecho 2026-11-28: fuera del índice, siguen en el disco, y ahora ignorados.)
 - **Purga del historial (decisión del usuario):** los archivos anteriores siguen en los commits ya hechos y en el remoto. Para borrarlos hay que reescribir el historial (`git filter-repo ... --invert-paths` + `push --force`), y eso es irreversible. Ver `docs/analisis_seguridad.md`, hallazgo 1.
 - ~~**`shell=True` con una ruta controlada por el usuario:** el respaldo de `abrir_hoja_calculo_local` en `backend/main.py:649` ejecuta `subprocess.Popen(["cmd","/c","start","",ruta], shell=True)`. La ruta viene de la BD y la escribe el usuario, así que hay riesgo de inyección de comandos.~~ (hecho 2026-11-28: se eliminó el respaldo y se valida la extensión al vincular y al abrir. Ficha en `docs/opencode_instructions.md`.)
-- **Exposición en red:** uvicorn escucha en `--host 0.0.0.0` (`start-backend.bat`) y el CORS permite `allow_origins=["*"]` con `allow_credentials=True`. Cualquier equipo de la LAN, o cualquier web abierta en el navegador, puede listar, borrar o editar propiedades y disparar la apertura de carpetas y archivos. Sugerencia: usar `127.0.0.1` y aceptar como origen solo `http://localhost:3000`.
+- ~~**Exposición en red:** uvicorn escucha en `--host 0.0.0.0` (`start-backend.bat`) y el CORS permite `allow_origins=["*"]` con `allow_credentials=True`. Cualquier equipo de la LAN, o cualquier web abierta en el navegador, puede listar, borrar o editar propiedades y disparar la apertura de carpetas y archivos. Sugerencia: usar `127.0.0.1` y aceptar como origen solo `http://localhost:3000`.~~ (hecho 2026-11-28: `127.0.0.1`, CORS restringido y verificación de `Origin` y `Host`. Ver `docs/historial/seguridad23_red.md`.)
 - **Validación de rutas:** `ruta_local` (hoja de cálculo) y `carpeta_videos_local` aceptan cualquier ruta del disco, y `guardar_archivo` usa la extensión que envía el cliente sin validarla para portadas y contratos.
 - **Datos de prueba:** `Control_Arriendos_Ejemplo.xlsx` en la raíz. Revisar que no tenga datos reales.
 
@@ -26,7 +26,7 @@
 
 ## Detectados en la revisión de la Tarea 4 (2026-11-27)
 
-- **`POST /api/seleccionar-carpeta` se puede disparar desde fuera:** con CORS `*` y host `0.0.0.0`, cualquier página web abierta o cualquier equipo de la LAN puede hacer aparecer el diálogo en el PC. Va a la tarea de seguridad, junto con la restricción a `127.0.0.1` y al origen `localhost:3000`.
+- ~~**`POST /api/seleccionar-carpeta` se puede disparar desde fuera:**~~ (resuelto 2026-11-28 con la corrección de exposición en red) con CORS `*` y host `0.0.0.0`, cualquier página web abierta o cualquier equipo de la LAN puede hacer aparecer el diálogo en el PC. Va a la tarea de seguridad, junto con la restricción a `127.0.0.1` y al origen `localhost:3000`.
 - **~~No se puede vaciar la carpeta al editar~~** **(descartado en la Tarea 5b):** el hallazgo era incorrecto. Si el campo queda vacío no se envía, el `PUT` recibe `None` y guarda `None`, así que la carpeta sí se desvincula.
 - **El diálogo puede quedar detrás del navegador:** `-topmost` ayuda, pero Windows puede negarle el foco a un proceso de fondo. Se avisa en la UI. Una mejora posible es `root.lift()` + `root.focus_force()` antes del diálogo.
 
@@ -39,6 +39,11 @@
 - **Mensaje desactualizado al subir planillas:** la rama `archivo` de `POST /api/hoja-calculo` acepta `.xlsm`, pero su mensaje dice "Debe ser .xlsx o .csv". Se podría reutilizar `validar_extension_planilla`.
 - **Macros en `.xlsm`:** `os.startfile` abre el `.xlsm` en Excel, y Excel puede ejecutar macros si el usuario las habilita. Es el comportamiento esperado, pero conviene saberlo si se vincula una planilla de origen desconocido.
 - **Sin `python` en el PATH ni `backend\venv`:** solo funciona `py -3.12`, que tiene las dependencias; `py` usa 3.13 por defecto y no las tiene. `start-backend.bat` asume un venv que no existe (ver el pendiente de la Tarea 2).
+
+## Detectados en la revisión de exposición en red (2026-11-28)
+
+- **Abrir la app por la IP del PC ya no funciona:** si alguien entraba con `http://<ip-del-pc>:3000` (por ejemplo, desde otro dispositivo), ahora falla, porque el backend solo escucha en `127.0.0.1` y solo acepta los hosts `localhost` y `127.0.0.1`. El usuario dijo que no lo hace, así que es intencional. Si en el futuro se quiere usar desde otro dispositivo, hay que seguir la alternativa con token del punto 2 de `analisis_seguridad.md`.
+- **`--reload` sigue en `start-backend.bat`** (punto 11 del análisis): es para desarrollo y vigila los archivos. Se puede quitar para el uso diario.
 
 ## Descubrimientos en pruebas manuales:
 
