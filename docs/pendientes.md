@@ -4,7 +4,7 @@
 
 - ~~**Datos personales en git:** `backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` (llevan un nombre real en el nombre del archivo) y `frontend/.env` están en seguimiento en git. Hay que sacarlos del índice y agregarlos a `.gitignore`.~~ (hecho 2026-11-28: fuera del índice, siguen en el disco, y ahora ignorados.)
 - **Purga del historial (decisión del usuario):** los archivos anteriores siguen en los commits ya hechos y en el remoto. Para borrarlos hay que reescribir el historial (`git filter-repo ... --invert-paths` + `push --force`), y eso es irreversible. Ver `docs/analisis_seguridad.md`, hallazgo 1.
-- **`shell=True` con una ruta controlada por el usuario:** el respaldo de `abrir_hoja_calculo_local` en `backend/main.py:649` ejecuta `subprocess.Popen(["cmd","/c","start","",ruta], shell=True)`. La ruta viene de la BD y la escribe el usuario, así que hay riesgo de inyección de comandos.
+- ~~**`shell=True` con una ruta controlada por el usuario:** el respaldo de `abrir_hoja_calculo_local` en `backend/main.py:649` ejecuta `subprocess.Popen(["cmd","/c","start","",ruta], shell=True)`. La ruta viene de la BD y la escribe el usuario, así que hay riesgo de inyección de comandos.~~ (hecho 2026-11-28: se eliminó el respaldo y se valida la extensión al vincular y al abrir. Ficha en `docs/opencode_instructions.md`.)
 - **Exposición en red:** uvicorn escucha en `--host 0.0.0.0` (`start-backend.bat`) y el CORS permite `allow_origins=["*"]` con `allow_credentials=True`. Cualquier equipo de la LAN, o cualquier web abierta en el navegador, puede listar, borrar o editar propiedades y disparar la apertura de carpetas y archivos. Sugerencia: usar `127.0.0.1` y aceptar como origen solo `http://localhost:3000`.
 - **Validación de rutas:** `ruta_local` (hoja de cálculo) y `carpeta_videos_local` aceptan cualquier ruta del disco, y `guardar_archivo` usa la extensión que envía el cliente sin validarla para portadas y contratos.
 - **Datos de prueba:** `Control_Arriendos_Ejemplo.xlsx` en la raíz. Revisar que no tenga datos reales.
@@ -33,6 +33,12 @@
 ## Proceso (incidente del 2026-11-27)
 
 - **Los workers de OpenCode ejecutaron git destructivo en el working tree compartido** (`git stash` confirmado; también un `checkout` o `restore` probable). Sugerencias: (1) cada worker en su propio worktree (`--worktree new-child`); (2) hacer commits WIP en una rama antes de delegar; (3) evaluar si Orca u OpenCode pueden bloquear comandos `git` de escritura para los workers.
+
+## Detectados en la revisión de la corrección de `shell=True` (2026-11-28)
+
+- **Mensaje desactualizado al subir planillas:** la rama `archivo` de `POST /api/hoja-calculo` acepta `.xlsm`, pero su mensaje dice "Debe ser .xlsx o .csv". Se podría reutilizar `validar_extension_planilla`.
+- **Macros en `.xlsm`:** `os.startfile` abre el `.xlsm` en Excel, y Excel puede ejecutar macros si el usuario las habilita. Es el comportamiento esperado, pero conviene saberlo si se vincula una planilla de origen desconocido.
+- **Sin `python` en el PATH ni `backend\venv`:** solo funciona `py -3.12`, que tiene las dependencias; `py` usa 3.13 por defecto y no las tiene. `start-backend.bat` asume un venv que no existe (ver el pendiente de la Tarea 2).
 
 ## Descubrimientos en pruebas manuales:
 

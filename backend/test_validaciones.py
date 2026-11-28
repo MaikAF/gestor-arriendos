@@ -4,7 +4,7 @@ Tests unitarios para validaciones.py
 """
 
 import unittest
-from validaciones import validar_contacto, validar_dia_pago
+from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla
 
 
 class TestValidarContacto(unittest.TestCase):
@@ -119,6 +119,47 @@ class TestValidarDiaPago(unittest.TestCase):
             with self.assertRaises(ValueError) as context:
                 validar_dia_pago(valor)
             self.assertEqual(str(context.exception), "El día de pago debe ser un número entre 1 y 31.")
+
+
+class TestValidarExtensionPlanilla(unittest.TestCase):
+    """Tests para la funcion validar_extension_planilla"""
+
+    MENSAJE = "Formato de archivo no permitido. Debe ser .xlsx, .xlsm o .csv"
+
+    def test_extension_xlsx_aceptada(self):
+        validar_extension_planilla("planilla.xlsx")
+
+    def test_extension_xlsm_aceptada(self):
+        validar_extension_planilla("planilla.xlsm")
+
+    def test_extension_csv_aceptada(self):
+        validar_extension_planilla("planilla.csv")
+
+    def test_extension_mayusculas_aceptada(self):
+        validar_extension_planilla("planilla.XLSX")
+
+    def test_extension_exe_rechazada(self):
+        with self.assertRaises(ValueError) as context:
+            validar_extension_planilla("programa.exe")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_extension_bat_rechazada(self):
+        with self.assertRaises(ValueError) as context:
+            validar_extension_planilla("script.bat")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_sin_extension_rechazada(self):
+        with self.assertRaises(ValueError) as context:
+            validar_extension_planilla("archivo")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_extension_doble_bat_rechazada(self):
+        with self.assertRaises(ValueError) as context:
+            validar_extension_planilla("planilla.xlsx.bat")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_ruta_con_ampersand_y_extension_xlsx_es_valida(self):
+        validar_extension_planilla("C:/ruta/con & simbolos/planilla.xlsx")
 
 
 if __name__ == "__main__":

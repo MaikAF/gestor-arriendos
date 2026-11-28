@@ -17,7 +17,7 @@
 | 1 | 🔴 Crítica | Datos personales versionados en git (`arriendos.db`, planillas con tu nombre en el archivo, `.env`) | **Sí**: purgar el historial es irreversible |
 | 2 | 🔴 Alta | La API escucha en `0.0.0.0` sin autenticación: cualquiera en tu red puede leer, editar o borrar todo | **Sí**: ¿usas la app desde otro dispositivo (tablet o "modo kiosco")? |
 | 3 | 🔴 Alta | CORS `*` con `allow_credentials=True`: cualquier web que visites puede operar la API | No (corrección segura) |
-| 4 | 🟠 Media | `shell=True` con una ruta controlada por el usuario en `abrir_hoja_calculo_local` | No |
+| 4 | 🟠 Media | ~~`shell=True` con una ruta controlada por el usuario en `abrir_hoja_calculo_local`~~ **Corregido 2026-11-28** | No |
 | 5 | 🟠 Media | Se suben archivos con la extensión que manda el cliente y se sirven en `/uploads` (posible XSS almacenado) | No |
 | 6 | 🟠 Media | Endpoints que abren programas o diálogos en el PC (`abrir-carpeta`, `hoja-calculo/abrir`, `seleccionar-carpeta`), alcanzables desde la red o desde webs | Se resuelve con 2 y 3 |
 | 7 | 🟠 Media | Dependencias con vulnerabilidades conocidas de DoS (starlette 0.37.2 y python-multipart 0.0.9) | No (actualizar y probar) |
@@ -70,6 +70,8 @@
 **Riesgo:** con `cmd /c`, caracteres como `&`, `|` o `^` en el nombre de un archivo existente permiten ejecutar comandos. Es explotable si alguien puede vincular una ruta (puntos 2 y 3) y el archivo existe.
 
 **Corrección:** eliminar el respaldo `cmd /c start` (`os.startfile` basta en Windows) o, como mucho, usar `subprocess.Popen(["explorer", ruta])` **sin** `shell=True`. Además, validar que la extensión sea `.xlsx`, `.xlsm` o `.csv` también para `ruta_local`.
+
+**Estado (2026-11-28): corregido.** Se eliminó el respaldo `cmd /c start`, así que queda solo `os.startfile`. `validar_extension_planilla` se aplica al vincular `ruta_local` y otra vez al abrir. Esto también cubre las rutas que ya estaban guardadas.
 
 ### 5. 🟠 Subida de archivos: la extensión la decide el cliente y se sirve en `/uploads`
 **Evidencia:** `guardar_archivo` (`main.py:121`) usa `Path(archivo.filename).suffix` sin validar, para portadas y contratos. Todo `uploads/` se sirve con `StaticFiles` en `/uploads`, en el mismo origen que la API.

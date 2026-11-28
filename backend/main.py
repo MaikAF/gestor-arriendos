@@ -19,7 +19,7 @@ import models
 import schemas
 from database import engine, get_db, DB_PATH
 from migraciones import aplicar_migraciones
-from validaciones import validar_contacto, validar_dia_pago
+from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla
 from pagos import calcular_aviso_pago
 
 # Inicializar base de datos y crear tablas automáticamente
@@ -633,6 +633,13 @@ def guardar_hoja_calculo(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"La ruta especificada no es un archivo: {ruta_clean}"
             )
+        try:
+            validar_extension_planilla(ruta_clean)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e)
+            )
         path_a_guardar = ruta_clean
     else:
         raise HTTPException(
@@ -677,7 +684,15 @@ def abrir_hoja_calculo_local(db: Session = Depends(get_db)):
         )
 
     ruta = os.path.normpath(config_entry.valor)
-    if not os.path.exists(ruta):
+    try:
+        validar_extension_planilla(ruta)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    if not os.path.isfile(ruta):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"El archivo no existe en el disco local: {ruta}"
@@ -687,14 +702,10 @@ def abrir_hoja_calculo_local(db: Session = Depends(get_db)):
         os.startfile(ruta)
         return {"message": f"Se ha abierto la hoja de cálculo: {os.path.basename(ruta)}"}
     except Exception as e:
-        try:
-            subprocess.Popen(["cmd", "/c", "start", "", ruta], shell=True)
-            return {"message": f"Se ha abierto la hoja de cálculo: {os.path.basename(ruta)}"}
-        except Exception as e2:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"No se pudo abrir el archivo en el sistema. Detalle: {str(e2)}"
-            )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"No se pudo abrir el archivo en el sistema. Detalle: {str(e)}"
+        )
 
 @app.post("/api/seleccionar-carpeta")
 def seleccionar_carpeta_endpoint(

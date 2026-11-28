@@ -160,7 +160,7 @@ En la ficha, haz clic en **Eliminar Propiedad** y confirma con **Sí, Eliminar**
 
 1. En la pantalla principal, en la sección de la hoja de cálculo, haz clic en **Vincular Hoja de Cálculo**.
 2. Elige una opción:
-   - **Ruta en tu PC** (recomendada): pega la ruta completa del archivo, por ejemplo `C:\Documentos\Arriendos_2026.xlsx`. Los cambios que hagas después en Excel se verán en la app.
+   - **Ruta en tu PC** (recomendada): pega la ruta completa del archivo, por ejemplo `C:\Documentos\Arriendos_2026.xlsx`. Solo se aceptan archivos `.xlsx`, `.xlsm` o `.csv`. Los cambios que hagas después en Excel se verán en la app.
    - **Subir Archivo**: sube una copia del `.xlsx`, `.xlsm` o `.csv`. La app trabaja sobre esa copia, así que los cambios que hagas al original no se reflejan.
 3. La app muestra una vista previa con los encabezados y las primeras filas. Si el libro tiene varias hojas, elige cuál ver en el selector.
 4. Botones disponibles:

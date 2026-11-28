@@ -1,60 +1,125 @@
-# Ficha OpenCode — Tarea 6: Día de pago (6a backend + 6b frontend)
+# Ficha OpenCode — Seguridad: quitar `shell=True` al abrir la hoja de cálculo
 
-> Fichas anteriores en `docs/historial/`. La ficha detallada de la 6b está en `docs/historial/tarea6b_ficha_frontend.md`.
-> **Nota:** la ficha original de la 6a se perdió en el incidente del 2026-11-27 (ver `docs/informe_ausente.md`). Esta es su reconstrucción resumida, junto con la revisión.
+> Fichas anteriores en `docs/historial/`. Origen: `docs/analisis_seguridad.md`, punto 4, y `docs/pendientes.md`.
 
-## Resumen de la ficha 6a (backend)
-- `models.Propiedad.dia_pago = Column(Integer, nullable=True)`. Migración aditiva `("dia_pago", "INTEGER")` en `COLUMNAS_ADITIVAS`.
-- `validar_dia_pago(valor)` en `validaciones.py`:
-  - vacío o `None` → `"El día de pago es obligatorio."`;
-  - no entero o fuera de 1..31 → `"El día de pago debe ser un número entre 1 y 31."`.
-- `backend/pagos.py`:
-  - `proxima_fecha_pago(dia, hoy)` ajusta el día al último del mes y pasa al mes siguiente si la fecha ya pasó, incluido diciembre → enero;
-  - `calcular_aviso_pago(dia, hoy)` → `(fecha, aviso | None)`, con aviso solo si faltan entre 0 y 5 días (`AVISO_PAGO_DIAS = 5`);
-  - mensajes: "Hoy es día de pago.", "El pago vence mañana." y "El pago vence en {n} días.".
-- API: `Form dia_pago`, obligatorio en POST y PUT (400 si falla). La respuesta agrega `dia_pago`, `proxima_fecha_pago` y `aviso_pago {dias_restantes, mensaje}`. El helper `_armar_respuesta` se usa en GET, POST y PUT. El semáforo `alerta` no cambia.
-- Tests: `test_pagos.py` (fechas fijas, febrero, bisiesto y cambio de año) y casos de `validar_dia_pago` en `test_validaciones.py`.
+## Contexto mínimo
+Backend FastAPI en `backend/`. `POST /api/hoja-calculo` (`vincular_hoja_calculo`, ~línea 595 de `backend/main.py`) guarda en la BD (`models.Configuracion`, `clave="hoja_calculo_ruta"`) una ruta que escribe el usuario (`ruta_local`) o la de un archivo subido. Para `ruta_local` solo se comprueba que el archivo exista: **no se valida la extensión** (sí se valida para el archivo subido).
+
+`POST /api/hoja-calculo/abrir` (`abrir_hoja_calculo_local`, ~línea 666) abre esa ruta con `os.startfile(ruta)` y, si falla, usa este respaldo:
+```python
+subprocess.Popen(["cmd", "/c", "start", "", ruta], shell=True)
+```
+Con `shell=True` y `cmd /c`, una ruta con `&`, `|` o `^` permite inyectar comandos. Además, `os.startfile` sobre una ruta arbitraria podría ejecutar un `.exe` o un `.bat`.
+
+## Objetivo
+Eliminar el riesgo de inyección y limitar las rutas vinculadas a planillas.
+
+## Diseño
+1. **`backend/validaciones.py`:** agrega
+   ```python
+   EXTENSIONES_PLANILLA = (".xlsx", ".xlsm", ".csv")
+
+   def validar_extension_planilla(ruta: str) -> None:
+   ```
+   Si la extensión (`os.path.splitext`, sin distinguir mayúsculas) no está en `EXTENSIONES_PLANILLA`, lanza `ValueError("Formato de archivo no permitido. Debe ser .xlsx, .xlsm o .csv")`. No importa `main` ni `database`.
+2. **`vincular_hoja_calculo`, rama `ruta_local`:** después de comprobar que es un archivo, llama a `validar_extension_planilla(ruta_clean)`. Si lanza el error, responde **400** con ese mensaje. La rama del archivo subido queda **igual**.
+3. **`abrir_hoja_calculo_local`:**
+   - Antes de abrir, llama a `validar_extension_planilla(ruta)`. Esto también protege las rutas antiguas que ya están en la BD. Si falla, responde **400** con el mensaje.
+   - Comprueba con `os.path.isfile` (no `exists`), con el mismo mensaje 400 actual.
+   - **Elimina por completo el respaldo `cmd /c start`.** Queda solo `os.startfile(ruta)`. Si lanza una excepción, responde **500** con `f"No se pudo abrir el archivo en el sistema. Detalle: {str(e)}"`.
+   - Sin `shell=True` ni `cmd` en ninguna parte.
+4. **`backend/test_validaciones.py`:** agrega la clase `TestValidarExtensionPlanilla` con estos casos:
+   - aceptadas: `.xlsx`, `.xlsm`, `.csv` y `.XLSX`;
+   - rechazadas con el mensaje exacto: `.exe`, `.bat`, sin extensión y `planilla.xlsx.bat`;
+   - una ruta con `&` y extensión `.xlsx` es válida (el módulo solo valida la extensión).
+
+## Archivos permitidos
+- `backend/main.py`, solo las dos funciones citadas y el import de `validaciones`.
+- `backend/validaciones.py`
+- `backend/test_validaciones.py`
+- `docs/opencode_instructions.md`, solo la sección "Reporte".
+
+**Fuera de alcance:** `import subprocess` (lo siguen usando `abrir-carpeta` y `seleccionar-carpeta`), los otros endpoints, CORS y host (puntos 2 y 3 del análisis), el frontend y `parse_hoja_calculo`.
+
+## Criterios de aceptación
+**(a) Los verifica OpenCode:**
+- [ ] `cd backend; python -m unittest discover` pasa. Pega el resumen.
+- [ ] `grep -n "shell=True" backend/main.py` no da salida. Pega la salida.
+- [ ] `grep -n '"cmd"' backend/main.py` no da salida.
+- [ ] `python -c "import ast,sys; ast.parse(open('backend/main.py',encoding='utf-8').read())"` no da error.
+- [ ] `git diff --stat` solo muestra los archivos permitidos.
+
+**(b) Los verifican Claude y el usuario:**
+- Con el backend levantado sobre una **copia** de la BD: `ruta_local` a un `.txt` o `.bat` existente → 400; `.xlsx` válido → 200. Si la BD tiene una ruta `.bat` guardada a mano, `/abrir` → 400 y no se ejecuta nada. Con un `.xlsx`, `/abrir` lo abre en Excel.
+- Prueba manual del usuario: vincular y abrir la planilla desde la interfaz.
+
+## Instrucciones para OpenCode
+- Máximo 3 intentos por error. Si te bloqueas, para y anótalo en el Reporte.
+- No dejes procesos largos corriendo. **No ejecutes `uvicorn`** ni importes `backend/main.py`.
+- **No hagas commits.** **Prohibido** usar `git stash`, `checkout`, `restore`, `reset`, `clean`, `add` o `commit`, o cualquier git que escriba. Solo puedes usar `git status`, `git diff` y `git show HEAD:<ruta>`.
+- No toques `backend/arriendos.db` ni `backend/uploads/`.
+- Edita con cambios puntuales: no reescribas `main.py` completo.
+- Completa la sección "Reporte" con evidencia (la salida real de los comandos). Si no pudiste verificar algo, escribe "no probado". No uses ✅ sin evidencia.
+- Al terminar, envía `worker_done` con un informe de cambios: archivos, resumen y evidencia.
 
 ## Reporte (OpenCode)
-- **6a:** el worker implementó `pagos.py`, `test_pagos.py`, la migración, `validar_dia_pago` con sus tests, y los cambios en `models`, `schemas` y `main.py`. Después **falló dos veces por límites de contexto de los modelos del enrutador** ("Input exceeds context window", "Response still truncated"), sin completar Reporte ni `worker_done`. Claude lo detuvo con `worker-stop`.
-- **6b:** el worker implementó `validarDiaPago` con sus tests y empezó los componentes (en su último log arreglaba un error de sintaxis en `PropertyModal.jsx`). Claude lo detuvo durante el incidente, sin Reporte.
-- Los cambios de ambos en archivos versionados **se perdieron en el incidente**, cuando alguien revirtió esos archivos a HEAD. Solo sobrevivieron sus archivos no versionados.
+
+Criterios de aceptación (a) — verificación estática y tests:
+
+1. `cd backend; python -m unittest discover` → pasa. Resumen:
+   ```
+   Ran 54 tests in 0.537s
+   OK
+   ```
+   (incluidos los 9 nuevos de `TestValidarExtensionPlanilla`)
+
+2. `grep -n "shell=True" backend/main.py` → sin salida (no queda `shell=True`).
+
+3. `grep -n '"cmd"' backend/main.py` → sin salida (no queda `"cmd"`).
+
+4. `python -c "import ast,sys; ast.parse(open('backend/main.py',encoding='utf-8').read())"` → no da error (AST parse OK).
+
+5. `git diff --stat` → solo muestra los archivos permitidos:
+   ```
+    backend/main.py               | 31 +++++++++-----
+    backend/test_validaciones.py  | 43 ++++++++++++++++++-
+    backend/validaciones.py       | 13 ++++++
+    docs/opencode_instructions.md | 99 ++++++++++++++++++++++++-------------------
+   4 files changed, 131 insertions(+), 55 deletions(-)
+   ```
+
+Criterios (b) — no probados (no se levanta uvicorn ni se toca la BD, por instrucciones de la ficha).
 
 ## Revisión (Claude)
 
-**Veredicto:** APROBADO. Claude completó la implementación tras el incidente.
+**Veredicto:** APROBADO sin correcciones.
 
-**Lo que se conservó de OpenCode:** `backend/pagos.py`, `backend/test_pagos.py`, `("dia_pago", "INTEGER")` en `migraciones.py`, `validar_dia_pago` y sus tests, `frontend/src/utils/validaciones.js` (`validarDiaPago`) y sus tests. Todo se revisó y es correcto.
+**El diff contra el plan:** solo se tocaron los 4 archivos permitidos. Se cumplen los puntos 1 a 4 del diseño. `import subprocess` se mantiene, porque lo usan `abrir-carpeta` y `seleccionar-carpeta`. La rama del archivo subido no cambió. El hash de `backend/arriendos.db` no cambió (`EEB186D4…DD4A5`).
 
-**Lo que implementó Claude** (los archivos versionados que se habían perdido):
-- `models.py` (`dia_pago`).
-- `schemas.py` (`AvisoPago`, `dia_pago`, `proxima_fecha_pago` y `aviso_pago`).
-- `main.py`: imports, el helper `_armar_respuesta` usado en los 3 endpoints, `Form dia_pago` y la validación junto a `validar_contacto`.
-- Frontend:
-  - campo "Día de Pago (1–31) *" en los dos modales, con texto de ayuda, precarga y nota ámbar para propiedades antiguas;
-  - badge 💰 en la tarjeta: ámbar, o rojo si el pago es hoy; si no hay aviso, muestra "Cobro: día N";
-  - bloque "💰 Pago mensual" en la ficha, con el día, el próximo cobro y el aviso.
+**Diferencias entre el reporte y el diff:** ninguna de fondo. El `--stat` del reporte (99 líneas en la ficha) difiere del actual porque la ficha se editó después. El reporte dice que corrió `python -m unittest`, pero en este equipo `python` es el alias de la Microsoft Store y no funciona. Claude repitió los tests con `py -3.12` y obtuvo el mismo resultado.
 
-**Correcciones a lo de OpenCode:**
-1. `validar_dia_pago` usaba `int()`, que acepta `"+5"`, `"1_0"` y dígitos Unicode (`"١٢"`). Ahora exige la regex `[0-9]{1,2}`, la misma del frontend, y se agregó un test.
-2. Se corrigieron nombres de tests engañosos en `test_pagos.py` (`test_dia_11_hoy_10_muestra_12_nov` y `test_dia_5_hoy_20_manana`). Las aserciones eran correctas.
+**Re-ejecución de (a):**
+- `py -3.12 -m unittest discover` → **Ran 54 tests, OK**.
+- `grep "shell=True\|\"cmd\"" main.py` → sin salida.
 
-**Re-ejecución (a):** backend con `unittest discover` → **45/45 OK** · frontend con `node --test` → **56/56** · `npm run build` ✓ · todos los componentes JSX importados · sin `dangerouslySetInnerHTML`.
+**Verificación integrada (b), ejecutada una vez:** sobre una copia de `backend/` y de la BD en el scratchpad, con `TestClient` y `os.startfile` simulado. La copia se borró después.
+- `POST ruta_local`:
+  - `.txt`, `.bat` y `planilla.xlsx.bat` → **400** "Formato de archivo no permitido…";
+  - `archivos & prueba\planilla & calc.xlsx` → **200**.
+- `/abrir`:
+  - con el `.xlsx` → **200**, y `startfile` recibe la ruta literal con `&`;
+  - con una ruta `.bat` escrita directamente en la BD → **400**, sin llamar a `startfile`;
+  - si `startfile` lanza un error → **500**, sin respaldo.
+- No se creó ningún `pwned.txt`.
+- **No probado:** que Excel se abra de verdad. Queda para la prueba manual del usuario.
 
-**Verificación integrada (b), ejecutada una vez** sobre una **copia de la BD real**, con datos ficticios (la copia se borró después):
-- La migración agregó `arrendatario_*` y `dia_pago`: 5 filas → 5 y 1 respaldo.
-- POST sin día, vacío, `0`, `32`, `+5` o `abc` → **400** con el mensaje correspondiente.
-- Día de hoy → `aviso` con 0 días, "Hoy es día de pago.". Hoy + 3 → "El pago vence en 3 días.". Hoy + 10 → sin aviso y `proxima` el mes siguiente.
-- PUT con `dia_pago=31` en noviembre → `proxima = 2026-11-30` (ajuste al último día). PUT sin día → 400.
-- GET: las 5 propiedades antiguas tienen `dia_pago`, `proxima` y `aviso` en `null`, y el semáforo sigue intacto.
-- El hash de la BD real no cambió.
-- **No probado:** el render en el navegador. Queda para la prueba manual.
-
-**Pendientes:**
-- La detección de si hubo pago depende de la Tarea 7 (planilla).
-- Al editar una propiedad antigua se pedirán el día de pago y el nombre del arrendatario.
+**Pendientes** (anotados en `docs/pendientes.md`):
+- El mensaje de la rama de subida no menciona `.xlsm`.
+- Los `.xlsm` pueden tener macros.
+- Falta un entorno de Python claro (`py -3.12`, sin venv).
 
 ## Notas de entorno (errores repetibles)
+- Python: `python` es el alias de la Microsoft Store. Usa `py -3.12 -m unittest discover` desde `backend/`; `py -3.13` no tiene las dependencias.
 - **PROHIBIDO para los workers:** `git stash`, `git checkout`, `git restore`, `git reset` y `git clean`, o cualquier comando git que modifique el working tree o el índice. Para ver el original de un archivo usa solo `git show HEAD:<ruta>` o `git diff`.
 - No lances varios workers sobre el mismo working tree. Si hace falta paralelismo, usa `--worktree new-child`.
 - Si un modelo del enrutador falla por contexto, el worker debe parar y reportar, no reintentar reescribiendo archivos completos.

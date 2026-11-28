@@ -2,12 +2,25 @@
 Validaciones de datos de entrada. Módulo independiente: no importa `main` ni `database`.
 """
 
+import os
 import re
 from typing import Optional, Tuple
+
+EXTENSIONES_PLANILLA = (".xlsx", ".xlsm", ".csv")
 
 _RE_TELEFONO = re.compile(r"^[0-9+()\-\s]{6,30}$")
 _RE_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _RE_DIA = re.compile(r"[0-9]{1,2}")
+
+
+def validar_extension_planilla(ruta: str) -> None:
+    """
+    Valida que la extensión del archivo sea una planilla permitida.
+    Lanza ValueError si la extensión no está en EXTENSIONES_PLANILLA.
+    """
+    _, ext = os.path.splitext(ruta)
+    if ext.lower() not in EXTENSIONES_PLANILLA:
+        raise ValueError("Formato de archivo no permitido. Debe ser .xlsx, .xlsm o .csv")
 
 
 def validar_contacto(
