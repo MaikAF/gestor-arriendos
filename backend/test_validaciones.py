@@ -4,7 +4,7 @@ Tests unitarios para validaciones.py
 """
 
 import unittest
-from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla
+from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla, validar_meses_atraso
 
 
 class TestValidarContacto(unittest.TestCase):
@@ -160,6 +160,71 @@ class TestValidarExtensionPlanilla(unittest.TestCase):
 
     def test_ruta_con_ampersand_y_extension_xlsx_es_valida(self):
         validar_extension_planilla("C:/ruta/con & simbolos/planilla.xlsx")
+
+
+class TestValidarMesesAtraso(unittest.TestCase):
+    """Tests para la funcion validar_meses_atraso."""
+
+    def test_valor_cero_valido(self):
+        result = validar_meses_atraso("0")
+        self.assertEqual(result, 0)
+
+    def test_valor_minimo_valido(self):
+        result = validar_meses_atraso("-12")
+        self.assertEqual(result, -12)
+
+    def test_valor_maximo_valido(self):
+        result = validar_meses_atraso("120")
+        self.assertEqual(result, 120)
+
+    def test_valor_con_espacios_valido(self):
+        result = validar_meses_atraso(" 3 ")
+        self.assertEqual(result, 3)
+
+    def test_valor_vacio_levanta_error_obligatorio(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("")
+        self.assertEqual(str(context.exception), "Los meses de atraso son obligatorios.")
+
+    def test_valor_none_levanta_error_obligatorio(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso(None)
+        self.assertEqual(str(context.exception), "Los meses de atraso son obligatorios.")
+
+    def test_valor_mas_13_levanta_error_rango(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("-13")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    def test_valor_121_levanta_error_rango(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("121")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    def test_valor_signo_mas_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("+5")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    def test_valor_guion_bajo_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("1_0")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    def test_valor_digitos_unicode_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("١٢")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    def test_valor_con_punto_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("2.5")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    def test_valor_abc_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            validar_meses_atraso("abc")
+        self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
 
 
 if __name__ == "__main__":

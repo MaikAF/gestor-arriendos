@@ -17,6 +17,7 @@ class Propiedad(Base):
     arrendatario_telefono = Column(String, nullable=True)
     arrendatario_email = Column(String, nullable=True)
     dia_pago = Column(Integer, nullable=True)  # Día del mes (1-31) en que se cobra el arriendo
+    pagado_hasta = Column(String, nullable=True)  # Último mes cubierto "YYYY-MM"
 
 class Configuracion(Base):
     __tablename__ = "configuraciones"

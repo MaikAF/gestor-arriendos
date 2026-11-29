@@ -52,3 +52,10 @@
 - La validación de monto del arriendo podría entorpecer si el precio no es redondeado, además es innecesario.
 - Corregir archivo duplicado en carpeta Dev y carpeta Orca, que permanezca solo en dev de ser posible.
 
+
+## Detectados en la revisión de la Tarea 7a (2026-11-29)
+
+- **`backend/arriendos.db` volvió a estar versionado en `main`:** el commit `47af0fb` ("Update arriendos.db") de `main` lo agregó de nuevo, y luego entró en el merge del PR #2. En `claude-dev` sigue fuera del índice. La BD tiene datos personales. Hay que sacarla de `main` y, si corresponde, sumarla a la purga del historial.
+- **`worktree new-child` parte de `main`, no de la rama actual:** el worker de la 7a trabajó sobre `main` (37e8d77), sin los commits de seguridad de `claude-dev`. Para la 7b y la 7c conviene pasar `--base-branch claude-dev`, o hacer antes un commit WIP en `claude-dev`, para que el worker vea el código de la 7a.
+- **La lista de endpoints de `software_analisis.md` (sección 5)** tiene los números de línea de una salida de `grep` vieja. Se podría regenerar o quitar los números.
+- **Filtro "Atención":** hoy no incluye las propiedades con atraso. Se podría sumar `meses_atraso > 0` al filtro y a las métricas del encabezado.

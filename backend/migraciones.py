@@ -22,6 +22,7 @@ COLUMNAS_ADITIVAS = {
         ("arrendatario_telefono", "VARCHAR"),
         ("arrendatario_email", "VARCHAR"),
         ("dia_pago", "INTEGER"),
+        ("pagado_hasta", "VARCHAR"),
     ]
 }
 

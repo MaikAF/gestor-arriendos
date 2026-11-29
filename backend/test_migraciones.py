@@ -59,14 +59,15 @@ class TestMigraciones(unittest.TestCase):
         self.temp_dir.cleanup()
     
     def test_columnas_agregadas(self):
-        """Se deben agregar las 4 columnas faltantes"""
+        """Se deben agregar todas las columnas aditivas faltantes"""
         agregadas = aplicar_migraciones(self.engine, self.db_path)
         
         self.assertIn("propiedades.arrendatario_nombre", agregadas)
         self.assertIn("propiedades.arrendatario_telefono", agregadas)
         self.assertIn("propiedades.arrendatario_email", agregadas)
         self.assertIn("propiedades.dia_pago", agregadas)
-        self.assertEqual(len(agregadas), 4)
+        self.assertIn("propiedades.pagado_hasta", agregadas)
+        self.assertEqual(len(agregadas), len(COLUMNAS_ADITIVAS["propiedades"]))
     
     def test_backup_creado(self):
         """Se debe crear exactamente 1 archivo backup"""
@@ -96,7 +97,7 @@ class TestMigraciones(unittest.TestCase):
         """Una segunda ejecucion devuelve [] y no crea otro respaldo"""
         # Primera ejecucion
         primera = aplicar_migraciones(self.engine, self.db_path)
-        self.assertEqual(len(primera), 4)
+        self.assertEqual(len(primera), len(COLUMNAS_ADITIVAS["propiedades"]))
         
         # Contar backups antes de segunda ejecucion
         backups_antes = list(Path(self.temp_dir.name).glob("*.backup-*.db"))
@@ -135,6 +136,7 @@ class TestMigraciones(unittest.TestCase):
             arrendatario_telefono = Column(String, nullable=True)
             arrendatario_email = Column(String, nullable=True)
             dia_pago = Column(Integer, nullable=True)
+            pagado_hasta = Column(String, nullable=True)
         
         Base.metadata.create_all(nueva_engine)
         

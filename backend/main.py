@@ -19,8 +19,16 @@ import models
 import schemas
 from database import engine, get_db, DB_PATH
 from migraciones import aplicar_migraciones
-from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla
+from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla, validar_meses_atraso
 from pagos import calcular_aviso_pago
+from atraso import (
+    meses_atraso as calcular_meses_atraso,
+    pagado_hasta_desde_atraso,
+    estado_pago,
+    sumar_meses,
+    ATRASO_MIN,
+    ATRASO_MAX,
+)
 
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
@@ -315,9 +323,23 @@ def _armar_respuesta(prop: models.Propiedad) -> schemas.PropiedadResponse:
     """Convierte el modelo en PropiedadResponse con alerta, próxima fecha de pago y aviso de cobro."""
     respuesta = schemas.PropiedadResponse.model_validate(prop)
     respuesta.alerta = schemas.AlertaInfo(**calcular_alerta(prop.fecha_termino, prop.fecha_ultimo_ipc))
-    proxima, aviso = calcular_aviso_pago(prop.dia_pago, date.today())
+
+    hoy = date.today()
+    proxima, aviso = calcular_aviso_pago(prop.dia_pago, hoy)
     respuesta.proxima_fecha_pago = proxima
-    respuesta.aviso_pago = schemas.AvisoPago(**aviso) if aviso else None
+
+    # Calcular meses de atraso y estado de pago
+    meses = calcular_meses_atraso(prop.pagado_hasta, prop.dia_pago, hoy)
+    respuesta.meses_atraso = meses
+    respuesta.pagado_hasta = prop.pagado_hasta
+    respuesta.estado_pago = schemas.EstadoPago(**estado_pago(meses))
+
+    # Si hay adelanto (meses < 0), no mostrar aviso de pago
+    if meses is not None and meses < 0:
+        respuesta.aviso_pago = None
+    else:
+        respuesta.aviso_pago = schemas.AvisoPago(**aviso) if aviso else None
+
     return respuesta
 
 @app.get("/api/propiedades", response_model=List[schemas.PropiedadResponse])
@@ -347,6 +369,7 @@ def crear_propiedad(
     arrendatario_telefono: Optional[str] = Form(None),
     arrendatario_email: Optional[str] = Form(None),
     dia_pago: Optional[str] = Form(None),
+    meses_atraso: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -363,17 +386,22 @@ def crear_propiedad(
             detail=f"Formato de fecha inválido (use YYYY-MM-DD). Detalle: {str(e)}"
         )
     
-    # Validar datos de contacto del arrendatario
+    # Validar datos de contacto del arrendatario, día de pago y meses de atraso
+    hoy = date.today()
     try:
         nom_arrend, tel_arrend, email_arrend = validar_contacto(
             arrendatario_nombre, arrendatario_telefono, arrendatario_email
         )
         dia_pago_valor = validar_dia_pago(dia_pago)
+        meses_atraso_valor = validar_meses_atraso(meses_atraso)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
+
+    # Calcular pagado_hasta a partir del atraso
+    pagado_hasta = pagado_hasta_desde_atraso(meses_atraso_valor, dia_pago_valor, hoy)
 
     # Guardar archivos físicamente
     foto_rel = None
@@ -398,7 +426,8 @@ def crear_propiedad(
         arrendatario_nombre=nom_arrend,
         arrendatario_telefono=tel_arrend,
         arrendatario_email=email_arrend,
-        dia_pago=dia_pago_valor
+        dia_pago=dia_pago_valor,
+        pagado_hasta=pagado_hasta
     )
     
     db.add(nueva_propiedad)
@@ -498,6 +527,7 @@ def actualizar_propiedad(
     arrendatario_telefono: Optional[str] = Form(None),
     arrendatario_email: Optional[str] = Form(None),
     dia_pago: Optional[str] = Form(None),
+    meses_atraso: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -521,12 +551,14 @@ def actualizar_propiedad(
             detail=f"Formato de fecha inválido (use YYYY-MM-DD). Detalle: {str(e)}"
         )
     
-    # Validar datos de contacto del arrendatario
+    # Validar datos de contacto del arrendatario, día de pago y meses de atraso
+    hoy = date.today()
     try:
         nom_arrend, tel_arrend, email_arrend = validar_contacto(
             arrendatario_nombre, arrendatario_telefono, arrendatario_email
         )
         dia_pago_valor = validar_dia_pago(dia_pago)
+        meses_atraso_valor = validar_meses_atraso(meses_atraso)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -543,6 +575,10 @@ def actualizar_propiedad(
     propiedad.arrendatario_telefono = tel_arrend
     propiedad.arrendatario_email = email_arrend
     propiedad.dia_pago = dia_pago_valor
+
+    # Recalcular pagado_hasta a partir del atraso (si no cambió el número, queda igual;
+    # si cambió dia_pago, se conserva el atraso que ve el usuario)
+    propiedad.pagado_hasta = pagado_hasta_desde_atraso(meses_atraso_valor, dia_pago_valor, hoy)
 
     # Manejar foto de portada
     if eliminar_foto and propiedad.foto_portada:
@@ -588,6 +624,60 @@ def actualizar_propiedad(
     db.refresh(propiedad)
 
     return _armar_respuesta(propiedad)
+
+
+@app.post("/api/propiedades/{id}/registrar-pago", response_model=schemas.PropiedadResponse)
+def registrar_pago(id: int, cantidad: str = Form("1"), db: Session = Depends(get_db)):
+    """
+    Registra un pago (cantidad=1) o lo deshace (cantidad=-1).
+    Avanza o retrocede pagado_hasta un mes y devuelve la propiedad actualizada.
+    """
+    propiedad = db.query(models.Propiedad).filter(models.Propiedad.id == id).first()
+    if not propiedad:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No se encontró la propiedad con ID {id}"
+        )
+
+    if cantidad not in ("1", "-1"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cantidad debe ser 1 o -1."
+        )
+
+    # Verificar que pagado_hasta y dia_pago estén configurados y sean válidos
+    if propiedad.pagado_hasta is None or propiedad.dia_pago is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Primero registra el estado de pago en Editar."
+        )
+    if calcular_meses_atraso(propiedad.pagado_hasta, propiedad.dia_pago, date.today()) is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Primero registra el estado de pago en Editar."
+        )
+
+    # Calcular el nuevo atraso para verificar límites: pagar (+1) avanza pagado_hasta y RESTA un mes de atraso
+    cantidad_int = int(cantidad)
+    nuevo_atraso = calcular_meses_atraso(propiedad.pagado_hasta, propiedad.dia_pago, date.today()) - cantidad_int
+
+    if cantidad_int == 1 and nuevo_atraso < ATRASO_MIN:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se puede registrar: el adelanto máximo es de 12 meses."
+        )
+    if cantidad_int == -1 and nuevo_atraso > ATRASO_MAX:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se puede deshacer: el atraso máximo es de 120 meses."
+        )
+
+    propiedad.pagado_hasta = sumar_meses(propiedad.pagado_hasta, cantidad_int)
+    db.commit()
+    db.refresh(propiedad)
+
+    return _armar_respuesta(propiedad)
+
 
 # ==========================================
 # ENDPOINTS HOJA DE CÁLCULO / EXCEL

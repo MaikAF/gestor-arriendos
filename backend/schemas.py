@@ -12,6 +12,12 @@ class AvisoPago(BaseModel):
     dias_restantes: int
     mensaje: str
 
+
+class EstadoPago(BaseModel):
+    codigo: str
+    mensaje: str
+
+
 class PropiedadBase(BaseModel):
     nombre: str
     fecha_inicio: date
@@ -34,6 +40,9 @@ class PropiedadResponse(PropiedadBase):
     alerta: Optional[AlertaInfo] = None
     proxima_fecha_pago: Optional[date] = None
     aviso_pago: Optional[AvisoPago] = None
+    pagado_hasta: Optional[str] = None
+    meses_atraso: Optional[int] = None
+    estado_pago: Optional[EstadoPago] = None
 
     model_config = {
         "from_attributes": True

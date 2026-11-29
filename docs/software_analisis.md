@@ -47,9 +47,10 @@ Capas:
 | `database.py` | Engine SQLite (`arriendos.db`), `SessionLocal`, `Base`, dependencia `get_db`. |
 | `selector_carpeta.py` | Script independiente (solo stdlib + tkinter): abre `filedialog.askdirectory` al frente y escribe `{"ruta": ...}` en stdout. `normalizar_ruta_inicial()` valida la carpeta inicial. Lo invoca `POST /api/seleccionar-carpeta`. |
 | `migraciones.py` | Migraciones aditivas al arrancar (`aplicar_migraciones(engine, DB_PATH)`, llamado en `main.py` tras `create_all`): detecta columnas faltantes de `COLUMNAS_ADITIVAS`, respalda la BD (`arriendos.backup-<fecha>.db`, ignorado en git) y ejecuta solo `ALTER TABLE ADD COLUMN` en una transacción. Idempotente. |
-| `validaciones.py` | `validar_contacto(nombre, telefono, email)`: normaliza y valida el contacto del arrendatario; lanza `ValueError` con mensaje en español (la API lo convierte en 400). | También `validar_dia_pago(valor)` → entero 1..31 (solo dígitos ASCII).
+| `validaciones.py` | `validar_contacto(nombre, telefono, email)`: normaliza y valida el contacto del arrendatario; lanza `ValueError` con mensaje en español (la API lo convierte en 400). | También `validar_dia_pago(valor)` → entero 1..31 (solo dígitos ASCII) y `validar_meses_atraso(valor)` → entero -12..120 (regex `^-?[0-9]{1,3}$`).
 | `seguridad_red.py` | Módulo puro: `ORIGENES_PERMITIDOS`, `HOSTS_PERMITIDOS` y `origen_permitido(origin)`. Si no hay `Origin`, devuelve `True`; si lo hay, exige que coincida exactamente con la lista. Lo usan el CORS, `TrustedHostMiddleware` y el middleware `verificar_origen` de `main.py`. Tests en `test_seguridad_red.py`. |
 | `pagos.py` | `proxima_fecha_pago(dia, hoy)` (ajusta al último día del mes y pasa al mes siguiente si ya pasó) y `calcular_aviso_pago(dia, hoy)` → `(fecha, {dias_restantes, mensaje} | None)`, con aviso si faltan 0 a `AVISO_PAGO_DIAS` (5) días. Tests en `test_pagos.py`. |
+| `atraso.py` | Módulo puro del control de atraso. Guarda el último mes pagado, `pagado_hasta = "YYYY-MM"`, y calcula el resto con `hoy` como parámetro:<br>• `ultimo_periodo_vencido(dia, hoy)`: el mes más reciente cuyo cobro es *estrictamente* anterior a hoy;<br>• `meses_atraso(pagado_hasta, dia, hoy)`: negativo si pagó por adelantado, `None` si falta un dato;<br>• `pagado_hasta_desde_atraso(n, dia, hoy)`, `sumar_meses` y `diferencia_meses`;<br>• `estado_pago(meses)` → `{codigo: sin_registrar|al_dia|atrasado|adelantado, mensaje}`.<br>El rango es de `ATRASO_MIN` (-12) a `ATRASO_MAX` (120). Tests en `test_atraso.py`. |
 | `test_migraciones.py`, `test_validaciones.py` | Tests `unittest` con BDs temporales (nunca importan `main`, que migraría la BD real). Ejecutar todos: `cd backend && python -m unittest test_validaciones test_migraciones test_selector_carpeta -v`. |
 | `test_selector_carpeta.py` | Tests `unittest` de `normalizar_ruta_inicial` (`cd backend && python -m unittest test_selector_carpeta -v`). No abren el diálogo. |
 | `requirements.txt` | Dependencias de Python con versiones fijadas. |
@@ -110,6 +111,7 @@ Desde `backend/models.py` y `backend/schemas.py`.
 | `arrendatario_telefono` | String | Sí | Teléfono opcional (`^[0-9+()\-\s]{6,30}$`). |
 | `arrendatario_email` | String | Sí | Correo opcional (≤254, formato `a@b.c`). |
 | `dia_pago` | Integer | Sí* | Día del mes (1–31) en que se cobra. *Obligatorio en la API; `NULL` solo en filas anteriores a la migración. |
+| `pagado_hasta` | String | Sí | Último mes cubierto, `"YYYY-MM"`. El atraso se calcula a partir de este campo y no se guarda. `NULL` → `sin_registrar` (propiedades anteriores a la Tarea 7). |
 
 ### Tabla `configuraciones` (modelo `Configuracion`)
 
@@ -122,7 +124,7 @@ Desde `backend/models.py` y `backend/schemas.py`.
 ### Esquemas de respuesta (Pydantic, `schemas.py`)
 
 - `AlertaInfo`: `color` (rojo/amarillo/naranja/verde), `motivo`, `urgente` (bool).
-- `PropiedadResponse`: campos de `PropiedadBase` + `id`, `foto_portada`, `contrato_pdf`, `alerta` (`AlertaInfo` opcional), `proxima_fecha_pago` (date) y `aviso_pago` (`AvisoPago {dias_restantes, mensaje}`, solo si faltan 0 a 5 días). Se arma con `_armar_respuesta()` en `main.py`.
+- `PropiedadResponse`: campos de `PropiedadBase` + `id`, `foto_portada`, `contrato_pdf`, `alerta` (`AlertaInfo` opcional), `proxima_fecha_pago` (date) y `aviso_pago` (`AvisoPago {dias_restantes, mensaje}`, solo si faltan 0 a 5 días y el próximo cobro no está pagado por adelantado), `pagado_hasta`, `meses_atraso` (int o null) y `estado_pago` (`EstadoPago {codigo, mensaje}`). Se arma con `_armar_respuesta()` en `main.py`.
 - `HojaCalculoInfo`: `configurado`, `ruta`, `nombre`, `tamano`, `ultima_modificacion`, `hojas`, `hoja_activa`, `encabezados`, `filas`, `total_filas`, `total_columnas`, `error`.
 
 ## 5. Endpoints (desde `backend/main.py`)
@@ -144,7 +146,7 @@ Salida real de `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`:
 | Método | Ruta | Propósito | Entrada | Salida |
 |--------|------|-----------|---------|--------|
 | GET | `/api/propiedades` | Lista todas las propiedades con alerta calculada dinámicamente. | — (sesión BD vía `Depends(get_db)`). | `List[PropiedadResponse]` |
-| POST | `/api/propiedades` | Crea una propiedad. | Form: `nombre`, `fecha_inicio`, `fecha_termino`, `fecha_ultimo_ipc` (YYYY-MM-DD), `monto_arriendo`, `carpeta_videos_local` (opcional), `arrendatario_nombre` (**obligatorio**, validado por `validar_contacto` → 400), `arrendatario_telefono` y `arrendatario_email` (opcionales, validados), `dia_pago` (**obligatorio**, 1–31), `foto_portada` (file opcional), `contrato_pdf` (file opcional). | `PropiedadResponse` (201) |
+| POST | `/api/propiedades` | Crea una propiedad. | Form: `nombre`, `fecha_inicio`, `fecha_termino`, `fecha_ultimo_ipc` (YYYY-MM-DD), `monto_arriendo`, `carpeta_videos_local` (opcional), `arrendatario_nombre` (**obligatorio**, validado por `validar_contacto` → 400), `arrendatario_telefono` y `arrendatario_email` (opcionales, validados), `dia_pago` (**obligatorio**, 1–31), `meses_atraso` (**obligatorio**, -12..120; se convierte en `pagado_hasta`), `foto_portada` (file opcional), `contrato_pdf` (file opcional). | `PropiedadResponse` (201) |
 | DELETE | `/api/propiedades/{id}` | Elimina propiedad y sus archivos asociados del disco. | Path: `id`. | `{"message": ...}` |
 | POST | `/api/propiedades/{id}/abrir-carpeta` | Abre la carpeta local de videos en el explorador de Windows. | Path: `id`. | `{"message": ...}` |
 | PUT | `/api/propiedades/{id}` | Actualiza una propiedad (puede reemplazar/eliminar archivos adjuntos). | Path: `id`; Form: igual a crear (el nombre del arrendatario también es obligatorio; teléfono y correo vacíos → `null`) + `eliminar_foto`, `eliminar_contrato`. | `PropiedadResponse` |
@@ -152,6 +154,7 @@ Salida real de `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`:
 | POST | `/api/hoja-calculo` | Vincula una hoja de cálculo por ruta local o subiendo archivo. | Form: `ruta_local` (opcional; archivo existente `.xlsx`/`.xlsm`/`.csv`, validado con `validar_extension_planilla`) o `archivo` (file .xlsx/.xlsm/.csv). | `HojaCalculoInfo` |
 | DELETE | `/api/hoja-calculo` | Desvincula la hoja de cálculo configurada. | — | `{"message": ...}` |
 | POST | `/api/hoja-calculo/abrir` | Abre la hoja de cálculo en el programa predeterminado de Windows (Excel). | — | `{"message": ...}` |
+| POST | `/api/propiedades/{id}/registrar-pago` | Botón "Renta pagada" (`cantidad=1`: avanza `pagado_hasta` un mes) o "Deshacer" (`cantidad=-1`). | Path: `id`; Form: `cantidad` (`"1"` o `"-1"`, por defecto `"1"`). Responde 400 con otra cantidad o si se sale de -12..120, 404 si no existe la propiedad y 409 si no tiene estado de pago registrado. | `PropiedadResponse` |
 | POST | `/api/seleccionar-carpeta` | Abre el diálogo nativo "Seleccionar carpeta" de Windows en un subproceso (`selector_carpeta.py`, tkinter) y devuelve la carpeta elegida. Bloquea hasta que el usuario elige o cancela (timeout 600 s → 504). | Form: `ruta_inicial` (opcional, carpeta inicial). | `{"ruta": str | null}` |
 
 ## 6. Flujos principales

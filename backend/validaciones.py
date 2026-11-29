@@ -72,3 +72,31 @@ def validar_dia_pago(valor: Optional[str]) -> int:
         raise ValueError("El día de pago debe ser un número entre 1 y 31.")
 
     return dia
+
+
+def validar_meses_atraso(valor: Optional[str]) -> int:
+    """
+    Valida el número de meses de atraso.
+
+    - Vacío o None → ValueError("Los meses de atraso son obligatorios.")
+    - Si no cumple la regex ^-?[0-9]{1,3}$ o queda fuera de -12..120 →
+      ValueError("Los meses de atraso deben ser un número entero entre -12 y 120.")
+    - Aplica strip() antes de validar (" 5 " se acepta, igual que en
+      validar_dia_pago). Rechaza "+5", "1_0", "١٢" y "2.5".
+    """
+    if valor is None:
+        raise ValueError("Los meses de atraso son obligatorios.")
+
+    valor_stripped = valor.strip()
+    if not valor_stripped:
+        raise ValueError("Los meses de atraso son obligatorios.")
+
+    # Rechaza signo +, dígitos no ASCII, etc.
+    if not re.match(r"^-?[0-9]{1,3}$", valor_stripped):
+        raise ValueError("Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    valor_int = int(valor_stripped)
+    if valor_int < -12 or valor_int > 120:
+        raise ValueError("Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+    return valor_int
