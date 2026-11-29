@@ -15,7 +15,8 @@ import {
 import { updatePropiedad, getMediaUrl } from '../services/api';
 import DateInput from './DateInput';
 import FolderPicker from './FolderPicker';
-import { validarContacto, validarDiaPago } from '../utils/validaciones';
+import AtrasoInput from './AtrasoInput';
+import { validarContacto, validarDiaPago, validarMesesAtraso } from '../utils/validaciones';
 
 export default function EditPropertyModal({ property, isOpen, onClose, onSuccess, onShowToast }) {
   const [formData, setFormData] = useState({
@@ -29,6 +30,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
     arrendatario_telefono: '',
     arrendatario_email: '',
     dia_pago: '',
+    meses_atraso: '',
   });
 
   const [fotoPortada, setFotoPortada] = useState(null);
@@ -54,6 +56,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
         arrendatario_telefono: property.arrendatario_telefono || '',
         arrendatario_email: property.arrendatario_email || '',
         dia_pago: property.dia_pago != null ? String(property.dia_pago) : '',
+        meses_atraso: property.meses_atraso != null ? String(property.meses_atraso) : '',
       });
       setFotoPortada(null);
       setFotoPreview(property.foto_portada ? getMediaUrl(property.foto_portada) : null);
@@ -134,6 +137,11 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
       setErrorMsg(errorDiaPago);
       return;
     }
+    const errorMesesAtraso = validarMesesAtraso(formData.meses_atraso);
+    if (errorMesesAtraso) {
+      setErrorMsg(errorMesesAtraso);
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -162,6 +170,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
       dataToSend.append('arrendatario_telefono', formData.arrendatario_telefono.trim());
       dataToSend.append('arrendatario_email', formData.arrendatario_email.trim());
       dataToSend.append('dia_pago', String(formData.dia_pago).trim());
+      dataToSend.append('meses_atraso', String(formData.meses_atraso).trim());
 
       const updated = await updatePropiedad(property.id, dataToSend);
       onShowToast({
@@ -289,6 +298,21 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
               {property && property.dia_pago == null && (
                 <p className="text-xs text-amber-600 font-medium mt-1">
                   Esta propiedad no tiene día de pago registrado: complétalo para poder guardar.
+                </p>
+              )}
+            </div>
+
+            {/* Estado de pago mensual */}
+            <div>
+              <AtrasoInput
+                name="meses_atraso"
+                value={formData.meses_atraso}
+                onChange={(val) => setFormData(prev => ({ ...prev, meses_atraso: val }))}
+                size="sm"
+              />
+              {property && property.meses_atraso == null && (
+                <p className="text-xs text-amber-600 font-medium mt-1">
+                  Esta propiedad no tiene estado de pago registrado. Indica cuántos meses debe.
                 </p>
               )}
             </div>

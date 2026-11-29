@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { validarContacto, validarDiaPago } from './validaciones.js';
+import { validarContacto, validarDiaPago, validarMesesAtraso } from './validaciones.js';
 
 describe('validarContacto', () => {
   describe('nombre (obligatorio)', () => {
@@ -190,5 +190,71 @@ describe('validarDiaPago', () => {
 
   it('"5.5" devuelve error de rango', () => {
     assert.strictEqual(validarDiaPago('5.5'), "El día de pago debe ser un número entre 1 y 31.");
+  });
+});
+
+describe('validarMesesAtraso', () => {
+  describe('casos válidos', () => {
+    it('"0" es válido (al día)', () => {
+      assert.strictEqual(validarMesesAtraso('0'), null);
+    });
+
+    it('"-12" es válido (mínimo adelanto)', () => {
+      assert.strictEqual(validarMesesAtraso('-12'), null);
+    });
+
+    it('"120" es válido (máximo atraso)', () => {
+      assert.strictEqual(validarMesesAtraso('120'), null);
+    });
+
+    it('" 3 " con espacios es válido', () => {
+      assert.strictEqual(validarMesesAtraso(' 3 '), null);
+    });
+
+    it('"" con valor numérico 0', () => {
+      assert.strictEqual(validarMesesAtraso(0), null);
+    });
+  });
+
+  describe('casos inválidos - obligatorio', () => {
+    it('cadena vacía devuelve error obligatorio', () => {
+      assert.strictEqual(validarMesesAtraso(''), "Los meses de atraso son obligatorios.");
+    });
+
+    it('undefined devuelve error obligatorio', () => {
+      assert.strictEqual(validarMesesAtraso(undefined), "Los meses de atraso son obligatorios.");
+    });
+  });
+
+  describe('casos inválidos - rango', () => {
+    it('"-13" devuelve error de rango (mínimo es -12)', () => {
+      assert.strictEqual(validarMesesAtraso('-13'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
+
+    it('"121" devuelve error de rango (máximo es 120)', () => {
+      assert.strictEqual(validarMesesAtraso('121'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
+  });
+
+  describe('casos inválidos - formato', () => {
+    it('"+5" devuelve error de formato (signo + no permitido)', () => {
+      assert.strictEqual(validarMesesAtraso('+5'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
+
+    it('"1_0" devuelve error de formato (guion bajo no permitido)', () => {
+      assert.strictEqual(validarMesesAtraso('1_0'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
+
+    it('"١٢" devuelve error de formato (dígitos unicode no permitidos)', () => {
+      assert.strictEqual(validarMesesAtraso('١٢'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
+
+    it('"2.5" devuelve error de formato (decimal no permitido)', () => {
+      assert.strictEqual(validarMesesAtraso('2.5'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
+
+    it('"abc" devuelve error de formato (texto no permitido)', () => {
+      assert.strictEqual(validarMesesAtraso('abc'), "Los meses de atraso deben ser un número entero entre -12 y 120.");
+    });
   });
 });

@@ -73,11 +73,12 @@ Capas:
 | `components/SpreadsheetPreview.jsx` | Vista previa de hoja de cálculo vinculada: tabla de encabezados/filas, botón abrir en PC, cambiar/desvincular. |
 | `components/SpreadsheetModal.jsx` | Modal para vincular hoja de cálculo por ruta local o subiendo archivo .xlsx/.csv. Llama a `saveHojaCalculo`. |
 | `components/DateInput.jsx` | Campo de fecha controlado: muestra y acepta dd/mm/aaaa (máscara), emite ISO `YYYY-MM-DD` u `''` y tiene un botón 📅 que abre el selector nativo de un `<input type="date">` oculto. Usado en `NewPropertyModal` y `EditPropertyModal`. |
+| `components/AtrasoInput.jsx` | Campo controlado "Estado de pago (meses de atraso)":<br>• botones − y +, limitados a -12..120;<br>• un input que acepta `-` y hasta 3 dígitos;<br>• el atajo "Está al día" (pone `'0'`);<br>• una etiqueta en vivo (🟢, 🔴 o 🔵) y el error de `validarMesesAtraso`.<br>Props: `value` (string), `onChange(string)` y `size` (`'md'` para crear, `'sm'` para editar). Se usa en `NewPropertyModal` (valor inicial `'0'`) y en `EditPropertyModal` (precarga `meses_atraso`, con una nota ámbar si es `null`). |
 | `components/Toast.jsx` | Notificaciones temporales (éxito, error, advertencia, info). |
 | `services/api.js` | Capa de consumo de API: `fetchPropiedades`, `createPropiedad`, `deletePropiedad`, `openLocalFolder`, `getMediaUrl`, `updatePropiedad`, `fetchHojaCalculo`, `saveHojaCalculo`, `deleteHojaCalculo`, `openHojaCalculo`. |
 | `utils/formatters.js` | Formateo de moneda (`formatCurrency`, CLP es-CL), fechas dd/mm/aaaa (`formatDate`, `isoToDisplay`, `displayToIso`, `maskDateInput`) y estilos de semáforo (`getAlertStyle`). |
 | `utils/formatters.test.mjs` | Tests unitarios de `formatters.js` con `node:test`, sin dependencias: `node --test src/utils/formatters.test.mjs` desde `frontend/`. |
-| `utils/validaciones.js` | `validarContacto({nombre, telefono, email})`: replica en el cliente las reglas y mensajes de `backend/validaciones.py` (devuelve `null` o el mensaje). Usado en los modales de crear y editar. | También `validarDiaPago(valor)`.
+| `utils/validaciones.js` | `validarContacto({nombre, telefono, email})`: replica en el cliente las reglas y mensajes de `backend/validaciones.py` (devuelve `null` o el mensaje). Usado en los modales de crear y editar. | También `validarDiaPago(valor)` y `validarMesesAtraso(valor)`.
 | `utils/validaciones.test.mjs` | Tests `node:test` de `validarContacto`. |
 
 ### Scripts de la raíz

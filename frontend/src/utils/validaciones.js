@@ -61,3 +61,29 @@ export function validarDiaPago(valor) {
   
   return null;
 }
+
+
+/**
+ * Valida el número de meses de atraso.
+ * @param {string|number|null|undefined} valor - Los meses de atraso (-12 a 120)
+ * @returns {string|null} - null si es válido, o el mensaje de error del backend
+ */
+export function validarMesesAtraso(valor) {
+  const valorString = String(valor ?? '').trim();
+  
+  if (valorString === '') {
+    return "Los meses de atraso son obligatorios.";
+  }
+  
+  // Rechaza signo +, dígitos no ASCII, decimales, etc.
+  if (!/^-?[0-9]{1,3}$/.test(valorString)) {
+    return "Los meses de atraso deben ser un número entero entre -12 y 120.";
+  }
+  
+  const meses = parseInt(valorString, 10);
+  if (meses < -12 || meses > 120) {
+    return "Los meses de atraso deben ser un número entero entre -12 y 120.";
+  }
+  
+  return null;
+}

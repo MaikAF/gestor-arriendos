@@ -179,7 +179,7 @@ Rango permitido para `meses_atraso`: de **-12 a 120**.
 
 ## Reporte (OpenCode)
 - **7a:** el worker (dispatch `ctx_054ea906557a`, worktree `workspaces/gestor-arriendos/tarea7a-backend`) implementó todo el diseño, pero **terminó sin `worker_done` y sin Reporte**. Su último mensaje fue un resumen en el chat ("Tarea 7a Backend — Implementación Completada…"), sin la evidencia de los criterios (a).
-- **7b:** pendiente.
+- **7b:** el worker (dispatch `ctx_e97904abdc88`, worktree `tarea7b-formularios` sobre `2e8ed91`) implementó `validarMesesAtraso` con sus tests, `AtrasoInput.jsx` y los cambios en los dos modales. Luego **se cayó por un error del enrutador** (`groq/allam-2-7b`: `max_tokens` > 4096), sin Reporte ni `worker_done`. Claude lo detuvo con `worker-stop`.
 - **7c:** pendiente.
 
 ## Revisión (Claude)
@@ -213,6 +213,41 @@ Rango permitido para `meses_atraso`: de **-12 a 120**.
 
 **Pendientes:** ver `docs/pendientes.md` ("Detectados en la revisión de la Tarea 7a").
 
+### 7b — 2026-11-29
+**Veredicto:** APROBADO, con correcciones de Claude. Los cambios ya se llevaron a `claude-dev` (sin commit).
+
+**Reporte frente al diff:** no hubo reporte. El diff toca los 5 archivos permitidos. Además, el worker dejó en su worktree `frontend/patches/` (scripts de edición sueltos) y un `package-lock.json` vacío en la raíz. **No se copiaron.**
+
+**Correcciones:**
+1. **`EditPropertyModal`:** importaba `validarMesesAtraso`, pero no validaba antes de enviar. Se agregó la validación, con el mismo patrón que `validarDiaPago`.
+2. **`AtrasoInput.jsx`, reescrito:**
+   - el plural del adelanto salía "pagad**oos**";
+   - el botón "Está al día" mostraba solo "0";
+   - el error de validación nunca se veía, porque estaba dentro del bloque que se oculta cuando hay error;
+   - el valor se copiaba en cinco estados internos más dos `useEffect`.
+
+   Ahora es un componente controlado sin estado propio. La etiqueta se calcula a partir de `value`, y se mantienen los estilos `sm` y `md`.
+
+**Verificación (a)**, en `claude-dev`:
+- `node --test src/utils/validaciones.test.mjs src/utils/formatters.test.mjs` → `tests 70, pass 70, fail 0`.
+- `npm run build` → `✓ built in 4.11s`.
+
+**Verificación (b), prueba de humo:** `AtrasoInput` compilado con `vite build --ssr` y renderizado con `renderToStaticMarkup`, con `size="sm"`:
+
+| Valor | Resultado |
+|---|---|
+| `"0"` | 🟢 Al día |
+| `"1"` | 🔴 1 mes de atraso |
+| `"3"` | 🔴 3 meses de atraso |
+| `"-1"` | 🔵 1 mes pagado por adelantado |
+| `"-4"` | 🔵 4 meses pagados por adelantado |
+| `""` y `"-"` | sin etiqueta ni error |
+| `"-13"` y `"121"` | el mensaje de rango |
+
+El envío de `meses_atraso` al backend ya se probó en la 7a.
+
+**No probado** (Claude no tiene navegador): la interacción real en los modales. Queda para la prueba manual del usuario, al final de la 7c.
+
 ## Notas de entorno (errores repetibles)
 - `grep` con patrones que contienen `*` o `.`: usa `grep -F` para buscar el texto literal.
 - Python: `python` es el alias de la Microsoft Store. Usa `py -3.12 -m unittest discover` desde `backend/`; `py -3.13` no tiene las dependencias.
@@ -226,3 +261,4 @@ Rango permitido para `meses_atraso`: de **-12 a 120**.
 - En React, un `useEffect` que sincroniza props con el estado local no debe depender del estado que el usuario edita, porque pisa lo que está escribiendo.
 - En los atributos JSX con comillas, la barra invertida es literal. No dejes imports sin usar ni uses componentes sin importar (el build no lo detecta).
 - `orchestration worker-start --worktree new-child` crea el worktree desde `main`: pasa `--base-branch <rama actual>` y verifica la base con `git log -1` antes de revisar.
+- El enrutador `omniroute/auto` puede elegir modelos que fallan (404 "unavailable for free", o `max_tokens` > 4096 en `groq/allam-2-7b`) y matar al worker a mitad de la tarea. Mantén las entregas pequeñas; el supervisor recupera el avance del worktree.

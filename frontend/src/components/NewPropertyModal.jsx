@@ -14,7 +14,8 @@ import {
 import { createPropiedad } from '../services/api';
 import DateInput from './DateInput';
 import FolderPicker from './FolderPicker';
-import { validarContacto, validarDiaPago } from '../utils/validaciones';
+import AtrasoInput from './AtrasoInput';
+import { validarContacto, validarDiaPago, validarMesesAtraso } from '../utils/validaciones';
 
 export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToast }) {
   const [formData, setFormData] = useState({
@@ -28,6 +29,7 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
     arrendatario_telefono: '',
     arrendatario_email: '',
     dia_pago: '',
+    meses_atraso: '0',
   });
 
   const [fotoPortada, setFotoPortada] = useState(null);
@@ -94,6 +96,11 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
       setErrorMsg(errorDiaPago);
       return;
     }
+    const errorMesesAtraso = validarMesesAtraso(formData.meses_atraso);
+    if (errorMesesAtraso) {
+      setErrorMsg(errorMesesAtraso);
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -118,6 +125,7 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
       dataToSend.append('arrendatario_telefono', formData.arrendatario_telefono.trim());
       dataToSend.append('arrendatario_email', formData.arrendatario_email.trim());
       dataToSend.append('dia_pago', String(formData.dia_pago).trim());
+      dataToSend.append('meses_atraso', String(formData.meses_atraso).trim());
 
       const created = await createPropiedad(dataToSend);
       onShowToast({
@@ -238,6 +246,16 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
               required
             />
             <p className="text-xs text-slate-500 mt-1.5">Día del mes en que se cobra el arriendo. Si el mes no tiene ese día, se usa el último.</p>
+          </div>
+
+          {/* Estado de pago mensual */}
+          <div>
+            <AtrasoInput
+              name="meses_atraso"
+              value={formData.meses_atraso}
+              onChange={(val) => setFormData(prev => ({ ...prev, meses_atraso: val }))}
+              size="md"
+            />
           </div>
 
           {/* Grid de 3 Fechas: Inicio, Término, Último IPC */}
