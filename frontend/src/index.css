@@ -42,3 +42,17 @@
 .animate-pulse-subtle {
   animation: pulse-subtle 2.5s infinite ease-in-out;
 }
+
+/* Animaciones para "Renta pagada" - desactivadas con prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pago-card,
+  .animate-pago-pop,
+  .animate-pago-flotante {
+    animation: none !important;
+    transform: none !important;
+  }
+  /* Conservar el color del anillo en la tarjeta */
+  .animate-pago-card {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.5);
+  }
+}

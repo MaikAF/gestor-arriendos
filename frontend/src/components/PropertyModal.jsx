@@ -168,7 +168,7 @@ export default function PropertyModal({ property, onClose, onDeleteSuccess, onSh
             <h3 className="text-xs font-black uppercase tracking-wider text-amber-800 mb-3">
               💰 Pago mensual
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">Día de pago</p>
                 <p className="text-base font-semibold text-slate-900">
@@ -183,6 +183,23 @@ export default function PropertyModal({ property, onClose, onDeleteSuccess, onSh
                   <p className="text-base font-semibold text-slate-900">{formatDate(property.proxima_fecha_pago)}</p>
                 </div>
               )}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">Estado</p>
+                <p className="text-base font-semibold text-slate-900">
+                  {property.estado_pago?.mensaje ? (
+                    <span className={`inline-block px-2 py-1 rounded-lg text-sm font-bold ${
+                      property.estado_pago?.codigo === 'atrasado' ? 'bg-red-100 text-red-800' :
+                      property.estado_pago?.codigo === 'al_dia' ? 'bg-emerald-100 text-emerald-800' :
+                      property.estado_pago?.codigo === 'adelantado' ? 'bg-blue-100 text-blue-800' :
+                      'bg-slate-100 text-slate-700'
+                    }`}>
+                      {property.estado_pago.mensaje}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Sin registrar</span>
+                  )}
+                </p>
+              </div>
             </div>
             {property.aviso_pago && (
               <p
@@ -193,6 +210,9 @@ export default function PropertyModal({ property, onClose, onDeleteSuccess, onSh
                 {property.aviso_pago.mensaje}
               </p>
             )}
+            <p className="mt-3 text-xs text-slate-500">
+              Usa el botón «Renta pagada» de la tarjeta para registrar cada pago; para corregir varios meses, edita la propiedad.
+            </p>
           </div>
 
           {/* 👤 Arrendatario */}

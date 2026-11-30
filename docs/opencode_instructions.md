@@ -180,7 +180,7 @@ Rango permitido para `meses_atraso`: de **-12 a 120**.
 ## Reporte (OpenCode)
 - **7a:** el worker (dispatch `ctx_054ea906557a`, worktree `workspaces/gestor-arriendos/tarea7a-backend`) implementó todo el diseño, pero **terminó sin `worker_done` y sin Reporte**. Su último mensaje fue un resumen en el chat ("Tarea 7a Backend — Implementación Completada…"), sin la evidencia de los criterios (a).
 - **7b:** el worker (dispatch `ctx_e97904abdc88`, worktree `tarea7b-formularios` sobre `2e8ed91`) implementó `validarMesesAtraso` con sus tests, `AtrasoInput.jsx` y los cambios en los dos modales. Luego **se cayó por un error del enrutador** (`groq/allam-2-7b`: `max_tokens` > 4096), sin Reporte ni `worker_done`. Claude lo detuvo con `worker-stop`.
-- **7c:** pendiente.
+- **7c:** el worker (dispatch `ctx_b8338bc9ea0e`, worktree `tarea7c-tarjeta` sobre `2023d00`) **envió `worker_done`**: 8 archivos permitidos, `npm run build` funciona y `node --test` pasa 70/70.
 
 ## Revisión (Claude)
 
@@ -248,6 +248,36 @@ El envío de `meses_atraso` al backend ya se probó en la 7a.
 
 **No probado** (Claude no tiene navegador): la interacción real en los modales. Queda para la prueba manual del usuario, al final de la 7c.
 
+### 7c — 2026-11-30
+**Veredicto:** APROBADO, con correcciones de Claude. Los cambios ya se llevaron a `claude-dev` (sin commit).
+
+**Reporte frente al diff:** los archivos coinciden con el informe. Pero el informe decía "completado" y el diff tenía **4 defectos funcionales** que ni el build ni los tests detectan:
+1. **`api.js` (grave):** `body: new FormData().append(...)` envía `undefined`, porque `append` no devuelve el FormData. El backend usaba entonces `cantidad="1"`, así que **"Deshacer" registraba otro pago**. Se corrigió armando el FormData antes del `fetch`.
+2. **`App.jsx`:** faltaba el toast "💰 Pago registrado" con la acción "Deshacer" (8 s) y el toast "Pago deshecho", que eran el núcleo de la protección contra toques accidentales. Se agregaron.
+3. **`Toast.jsx`:** el botón X solo aparecía cuando había una acción, y en ese caso ejecutaba la acción. El resto de los toasts quedaba sin X, y "Deshacer" era una X sin texto. Ahora la X siempre cierra, y la acción es un botón aparte con su `label`.
+4. **`PropertyCard.jsx`:** dos `className` usaban una plantilla anidada (`` ${`…`} ``), que mete el código como texto literal en las clases: el botón nunca se veía deshabilitado y el aviso de cobro perdía el color. Se corrigió.
+
+   Además, el contador ponía "3 meses de atraso" en `text-3xl` y repetía el mensaje. Ahora muestra el número grande ("3", "✓" o "+2") y un texto corto, y el botón dice "Renta pagada" junto al ícono ✔, para no duplicarlo.
+
+**Verificación (a)**, en `claude-dev`: `npm run build` → `✓ built in 3.01s`; `node --test …` → `pass 70, fail 0`.
+
+**Verificación integrada (b):** uvicorn real en `127.0.0.1:8011` sobre una copia de la BD, y `services/api.js` ejecutado en Node, con solo `VITE_API_URL` sustituida:
+- crear con atraso 2 → "2 meses de atraso.";
+- `registrarPago(id)` → "1 mes de atraso.";
+- `registrarPago(id, -1)` → "2 meses de atraso." (deshacer funciona);
+- ID inexistente → `Error("No se encontró la propiedad con ID 999999")`.
+
+**No probado:** la animación, el cooldown y el `stopPropagation` en un navegador. Son parte de la prueba manual del usuario.
+
+**Nota:** durante la revisión, el hash de `backend/arriendos.db` cambió. Fue por la prueba manual del usuario: el backend arrancó a las 19:01 de 2026-11-30, migró la BD (con el respaldo `arriendos.backup-20261130-190121.db`) y registró el estado de una propiedad. Las pruebas de Claude usaron siempre copias de la BD.
+
+### Prueba manual pendiente (usuario)
+1. **Botón y animación:** presiona "Renta pagada" en una propiedad atrasada. Debe verse el destello verde, el "−1" que sube y el toast con "Deshacer", y el contador debe bajar.
+2. **Deshacer:** pulsa "Deshacer". El contador vuelve a subir y aparece el toast "Pago deshecho".
+3. **Doble toque:** un doble clic rápido registra un solo pago.
+4. **No abre la ficha:** tocar el botón no abre la ficha de la propiedad.
+5. **Propiedad antigua:** muestra "Sin registrar" y el botón está deshabilitado. Edítala, indica los meses de atraso y comprueba que el botón se habilita.
+
 ## Notas de entorno (errores repetibles)
 - `grep` con patrones que contienen `*` o `.`: usa `grep -F` para buscar el texto literal.
 - Python: `python` es el alias de la Microsoft Store. Usa `py -3.12 -m unittest discover` desde `backend/`; `py -3.13` no tiene las dependencias.
@@ -262,3 +292,4 @@ El envío de `meses_atraso` al backend ya se probó en la 7a.
 - En los atributos JSX con comillas, la barra invertida es literal. No dejes imports sin usar ni uses componentes sin importar (el build no lo detecta).
 - `orchestration worker-start --worktree new-child` crea el worktree desde `main`: pasa `--base-branch <rama actual>` y verifica la base con `git log -1` antes de revisar.
 - El enrutador `omniroute/auto` puede elegir modelos que fallan (404 "unavailable for free", o `max_tokens` > 4096 en `groq/allam-2-7b`) y matar al worker a mitad de la tarea. Mantén las entregas pequeñas; el supervisor recupera el avance del worktree.
+- La plantilla anidada `${`...`}` dentro de un `className` compila, pero mete el código como texto en las clases. Y `new FormData().append(...)` devuelve `undefined`: arma el FormData antes de pasarlo como `body`. Ni el build ni los tests detectan ninguno de los dos.

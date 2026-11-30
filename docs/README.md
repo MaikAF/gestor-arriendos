@@ -179,7 +179,18 @@ En la ficha, haz clic en **Eliminar Propiedad** y confirma con **Sí, Eliminar**
 
 ### Aviso de día de pago
 
-Cuando faltan **5 días o menos** para el día de cobro, la tarjeta muestra un aviso 💰 en ámbar ("El pago vence en 3 días.", "El pago vence mañana.") o en rojo el mismo día ("Hoy es día de pago."). Si no hay aviso, la tarjeta muestra "Cobro: día N". Este aviso **no cambia el color del semáforo** y todavía no sabe si el pago ya se hizo: eso llegará con la vinculación a la planilla.
+Cuando faltan **5 días o menos** para el día de cobro, la tarjeta muestra un aviso 💰 en ámbar ("El pago vence en 3 días.", "El pago vence mañana.") o en rojo el mismo día ("Hoy es día de pago."). Si no hay aviso, la tarjeta muestra "Cobro: día N". Este aviso **no cambia el color del semáforo**. Si la propiedad está pagada por adelantado, el aviso no aparece.
+
+### Control de atraso y botón "Renta pagada"
+
+Cada propiedad lleva la cuenta de cuántas rentas debe:
+- **Al crearla**, indicas en "Estado de pago" cuántos meses debe hoy: **0** si está al día, o un número negativo si pagó por adelantado. Los botones − y + y el atajo "Está al día" ayudan, y debajo se ve en vivo lo que significa (🟢 Al día, 🔴 3 meses de atraso, 🔵 1 mes pagado por adelantado).
+- **El atraso sube solo:** el día siguiente al día de pago, si ese mes no se registró el pago, el contador suma 1.
+- **Cuando te paguen,** presiona **"Renta pagada"** en la tarjeta. El contador baja en 1, la tarjeta destella en verde y sale un aviso con el botón **"Deshacer"**, disponible por 8 segundos, por si fue un toque accidental.
+- **Si te pagan varios meses juntos** o necesitas corregir algo, **edita la propiedad** y cambia el número de meses de atraso.
+- **Las propiedades creadas antes de esta función** muestran "Sin registrar" y su botón está desactivado hasta que indiques el atraso en Editar.
+
+La app **no lee ni escribe** la planilla Excel para esto: la planilla sigue sirviendo solo para consultarla.
 
 ### 5.7 Significado del semáforo
 

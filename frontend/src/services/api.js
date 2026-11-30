@@ -126,6 +126,26 @@ export async function saveHojaCalculo(formData) {
 }
 
 /**
+ * Registra un pago para una propiedad, avanzando o retrocediendo el estado de pagado_hasta.
+ * @param {number|string} id - ID de la propiedad
+ * @param {number} cantidad - 1 para registrar pago (avanza 1 mes), -1 para deshacer (retrocede 1 mes)
+ */
+export async function registrarPago(id, cantidad = 1) {
+  const datos = new FormData();
+  datos.append('cantidad', String(cantidad));
+  const response = await fetch(`${API_BASE_URL}/api/propiedades/${id}/registrar-pago`, {
+    method: 'POST',
+    body: datos,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Error al registrar pago (HTTP ${response.status})`);
+  }
+  return response.json();
+}
+
+/**
  * Desvincula la hoja de cálculo configurada.
  */
 export async function deleteHojaCalculo() {

@@ -7,7 +7,7 @@ import EditPropertyModal from './components/EditPropertyModal';
 import SpreadsheetPreview from './components/SpreadsheetPreview';
 import SpreadsheetModal from './components/SpreadsheetModal';
 import Toast from './components/Toast';
-import { fetchPropiedades, fetchHojaCalculo, deleteHojaCalculo, openHojaCalculo } from './services/api';
+import { fetchPropiedades, fetchHojaCalculo, deleteHojaCalculo, openHojaCalculo, registrarPago } from './services/api';
 import {
   Building2,
   AlertTriangle,
@@ -48,8 +48,8 @@ export default function App() {
   // Notificaciones Toast
   const [toast, setToast] = useState(null);
 
-  const showToast = ({ type = 'info', title, message }) => {
-    setToast({ type, title, message });
+  const showToast = ({ type = 'info', title, message, action, duration }) => {
+    setToast({ type, title, message, action, duration });
   };
 
   // Cargar propiedades del backend
@@ -185,6 +185,37 @@ export default function App() {
       setSelectedProperty(updatedProp);
     }
     loadData(true);
+  };
+
+  // Manejador para registrar pago (botón "Renta pagada" en la tarjeta)
+  const handleRegistrarPago = async (property, cantidad = 1) => {
+    try {
+      const updatedProp = await registrarPago(property.id, cantidad);
+      setPropiedades((prev) => prev.map((p) => p.id === updatedProp.id ? updatedProp : p));
+      if (selectedProperty?.id === updatedProp.id) {
+        setSelectedProperty(updatedProp);
+      }
+      const estado = updatedProp.estado_pago?.mensaje || '';
+      if (cantidad === 1) {
+        showToast({
+          type: 'success',
+          title: '💰 Pago registrado',
+          message: `${updatedProp.nombre}: ${estado}`,
+          duration: 8000,
+          action: { label: 'Deshacer', onClick: () => handleRegistrarPago(updatedProp, -1).catch(() => {}) },
+        });
+      } else {
+        showToast({ type: 'info', title: 'Pago deshecho', message: `${updatedProp.nombre}: ${estado}` });
+      }
+      return updatedProp;
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Error al registrar pago',
+        message: err.detail || err.message || 'No se pudo registrar el pago.',
+      });
+      throw err;
+    }
   };
 
   // Abrir modal de edición
@@ -350,6 +381,7 @@ export default function App() {
                     key={propiedad.id}
                     property={propiedad}
                     onSelect={(prop) => setSelectedProperty(prop)}
+                    onRegistrarPago={handleRegistrarPago}
                   />
                 ))}
               </div>
