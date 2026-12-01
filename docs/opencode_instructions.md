@@ -154,7 +154,7 @@ Se hizo sobre una **copia** de `backend/` y de la BD en el scratchpad, con uvico
 
 **No probado por Claude:** abrir el diálogo real de "Examinar" (es una ventana del escritorio que bloquea hasta 600 s) y el paso de 1 en el input del navegador. Quedan para la prueba manual del usuario.
 
-### Prueba manual pendiente (usuario)
+### Prueba manual (usuario) — aprobada el 2026-11-30
 1. **Examinar sin ruta:** en "Nueva propiedad", con el campo de carpeta vacío, pulsa "📂 Examinar…". Se abre el diálogo **en el Escritorio**, sin el error de parseo.
 2. **Nombre de la planilla:** la vista previa muestra `ARRIENDOS 2025 ….xlsx`, sin el prefijo UUID.
 3. **Monto:** guarda una propiedad con monto **650500**; se acepta. Con **0** aparece "Por favor ingresa un monto de arriendo válido.".

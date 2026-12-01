@@ -32,6 +32,8 @@ TAREAS (Tacha las ya realizadas, realiza una por iteración):
 
 -~~Análisis de seguridad: Analizar el proyecto para detectar problemas de seguridad y sugerir cambios en pro de las buenas prácticas.~~ (hecho 2026-11-27, modo ausente: informe en docs/analisis_seguridad.md; correcciones pendientes de aprobación).
 
+-~~Errores de las pruebas manuales: nombre del Excel con UUID, error "There was an error parsing the body" en Examinar (con el Escritorio como carpeta inicial), monto no redondeado y carpeta duplicada en Orca.~~ (hecho 2026-11-30: Tareas 8a y 8b; ficha en `docs/opencode_instructions.md`; prueba manual aprobada por el usuario el 2026-11-30.)
+
 
 
 &nbsp;
