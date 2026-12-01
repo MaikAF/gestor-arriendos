@@ -11,6 +11,7 @@ EXTENSIONES_PLANILLA = (".xlsx", ".xlsm", ".csv")
 _RE_TELEFONO = re.compile(r"^[0-9+()\-\s]{6,30}$")
 _RE_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _RE_DIA = re.compile(r"[0-9]{1,2}")
+_RE_PREFIJO_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_")
 
 
 def validar_extension_planilla(ruta: str) -> None:
@@ -100,3 +101,35 @@ def validar_meses_atraso(valor: Optional[str]) -> int:
         raise ValueError("Los meses de atraso deben ser un número entero entre -12 y 120.")
 
     return valor_int
+
+
+def nombre_seguro_archivo(nombre: Optional[str]) -> str:
+    """
+    Devuelve solo el último componente del nombre de archivo, sea cual sea el
+    separador de ruta. Convierte "\" en "/" y toma lo que sigue al último "/".
+    Lanza ValueError si el nombre está vacío, es "." o "..", o no hay nombre.
+    """
+    if nombre is None:
+        raise ValueError("Nombre de archivo no válido.")
+
+    nombre = nombre.replace("\\", "/").strip()
+    ultimo = nombre.rsplit("/", 1)[-1].strip()
+
+    if not ultimo or ultimo in (".", ".."):
+        raise ValueError("Nombre de archivo no válido.")
+
+    return ultimo
+
+
+def nombre_visible_planilla(nombre: str) -> str:
+    """
+    Si el nombre empieza con un UUID seguido de "_" y lo que sigue no está
+    vacío, devuelve lo que sigue (el nombre real sin el prefijo UUID).
+    De lo contrario, devuelve el nombre sin cambios.
+    """
+    coincide = _RE_PREFIJO_UUID.match(nombre)
+    if coincide:
+        resto = nombre[coincide.end():]
+        if resto:
+            return resto
+    return nombre

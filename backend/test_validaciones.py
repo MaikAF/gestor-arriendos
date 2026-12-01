@@ -4,7 +4,14 @@ Tests unitarios para validaciones.py
 """
 
 import unittest
-from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla, validar_meses_atraso
+from validaciones import (
+    validar_contacto,
+    validar_dia_pago,
+    validar_extension_planilla,
+    validar_meses_atraso,
+    nombre_seguro_archivo,
+    nombre_visible_planilla,
+)
 
 
 class TestValidarContacto(unittest.TestCase):
@@ -225,6 +232,64 @@ class TestValidarMesesAtraso(unittest.TestCase):
         with self.assertRaises(ValueError) as context:
             validar_meses_atraso("abc")
         self.assertEqual(str(context.exception), "Los meses de atraso deben ser un número entero entre -12 y 120.")
+
+
+class TestNombreSeguroArchivo(unittest.TestCase):
+    """Tests para la funcion nombre_seguro_archivo"""
+
+    MENSAJE = "Nombre de archivo no válido."
+
+    def test_ruta_windows_devuelve_ultimo_componente(self):
+        self.assertEqual(nombre_seguro_archivo("C:\\x\\a.xlsx"), "a.xlsx")
+
+    def test_ruta_con_travesia_devuelve_ultimo_componente(self):
+        self.assertEqual(nombre_seguro_archivo("../../a.xlsx"), "a.xlsx")
+
+    def test_nombre_sin_ruta_devuelve_igual(self):
+        self.assertEqual(nombre_seguro_archivo("a.xlsx"), "a.xlsx")
+
+    def test_none_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            nombre_seguro_archivo(None)
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_vacio_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            nombre_seguro_archivo("")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_puntos_solo_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            nombre_seguro_archivo("..")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+    def test_carpeta_con_barra_levanta_error(self):
+        with self.assertRaises(ValueError) as context:
+            nombre_seguro_archivo("carpeta/")
+        self.assertEqual(str(context.exception), self.MENSAJE)
+
+
+class TestNombreVisiblePlanilla(unittest.TestCase):
+    """Tests para la funcion nombre_visible_planilla"""
+
+    UUID = "aebbad35-ea5f-486e-b28b-b457ee6d0cb1"
+
+    def test_prefijo_uuid_se_elimina(self):
+        self.assertEqual(
+            nombre_visible_planilla(f"{self.UUID}_ARRIENDOS 2025.xlsx"),
+            "ARRIENDOS 2025.xlsx",
+        )
+
+    def test_sin_prefijo_uuid_devuelve_igual(self):
+        self.assertEqual(nombre_visible_planilla("ARRIENDOS.xlsx"), "ARRIENDOS.xlsx")
+
+    def test_uuid_con_guion_bajo_vacio_devuelve_igual(self):
+        self.assertEqual(nombre_visible_planilla(f"{self.UUID}_"), f"{self.UUID}_")
+
+    def test_no_es_uuid_devuelve_igual(self):
+        self.assertEqual(
+            nombre_visible_planilla("1234_ARRIENDOS.xlsx"), "1234_ARRIENDOS.xlsx"
+        )
 
 
 if __name__ == "__main__":

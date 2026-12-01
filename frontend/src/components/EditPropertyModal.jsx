@@ -267,7 +267,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                   name="monto_arriendo"
                   required
                   min="0"
-                  step="1000"
+                  step="1"
                   value={formData.monto_arriendo}
                   onChange={handleChange}
                   placeholder="Ej: 650000"

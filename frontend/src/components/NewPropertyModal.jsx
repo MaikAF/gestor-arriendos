@@ -220,7 +220,7 @@ export default function NewPropertyModal({ isOpen, onClose, onSuccess, onShowToa
                 onChange={handleChange}
                 placeholder="650000"
                 min="0"
-                step="1000"
+                step="1"
                 className="w-full pl-9 pr-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-bold text-slate-800 text-base placeholder:text-slate-400"
                 required
               />

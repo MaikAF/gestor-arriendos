@@ -8,6 +8,8 @@ Salida: JSON en una sola línea: {"ruta": "<ruta>|null}
 import os
 import sys
 import json
+from typing import Optional
+
 import tkinter as tk
 from tkinter import filedialog
 
@@ -28,13 +30,39 @@ def normalizar_ruta_inicial(ruta: str | None) -> str | None:
     return None
 
 
+def ruta_por_defecto(home: Optional[str] = None) -> Optional[str]:
+    """
+    Devuelve la primera carpeta de escritorio que exista, en este orden:
+    home/Desktop, home/OneDrive/Desktop, home/OneDrive/Escritorio, home/Escritorio.
+    Si ninguna existe, devuelve home si existe, y si no, None.
+    """
+    if home is None:
+        home = os.path.expanduser("~")
+
+    candidatos = [
+        os.path.join(home, "Desktop"),
+        os.path.join(home, "OneDrive", "Desktop"),
+        os.path.join(home, "OneDrive", "Escritorio"),
+        os.path.join(home, "Escritorio"),
+    ]
+
+    for candidato in candidatos:
+        if os.path.exists(candidato) and os.path.isdir(candidato):
+            return candidato
+
+    if os.path.exists(home) and os.path.isdir(home):
+        return home
+
+    return None
+
+
 def seleccionar_carpeta(ruta_inicial: str | None = None) -> dict:
     """
     Abre el diálogo nativo de selección de carpeta en Windows.
     Devuelve un diccionario con la ruta seleccionada o None si se cancela.
     """
-    # Normalizar la ruta inicial
-    dir_inicial = normalizar_ruta_inicial(ruta_inicial)
+    # Normalizar la ruta inicial, o usar una por defecto si no se dio una válida
+    dir_inicial = normalizar_ruta_inicial(ruta_inicial) or ruta_por_defecto()
     
     # Crear ventana raíz de tkinter y ocultarla
     root = tk.Tk()

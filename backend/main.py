@@ -19,7 +19,14 @@ import models
 import schemas
 from database import engine, get_db, DB_PATH
 from migraciones import aplicar_migraciones
-from validaciones import validar_contacto, validar_dia_pago, validar_extension_planilla, validar_meses_atraso
+from validaciones import (
+    validar_contacto,
+    validar_dia_pago,
+    validar_extension_planilla,
+    validar_meses_atraso,
+    nombre_seguro_archivo,
+    nombre_visible_planilla,
+)
 from pagos import calcular_aviso_pago
 from atraso import (
     meses_atraso as calcular_meses_atraso,
@@ -165,7 +172,7 @@ def parse_hoja_calculo(file_path: Path, sheet_name: Optional[str] = None) -> dic
         return {
             "configurado": True,
             "ruta": str(file_path),
-            "nombre": file_path.name,
+            "nombre": nombre_visible_planilla(file_path.name),
             "tamano": None,
             "ultima_modificacion": None,
             "hojas": [],
@@ -204,7 +211,7 @@ def parse_hoja_calculo(file_path: Path, sheet_name: Optional[str] = None) -> dic
                 return {
                     "configurado": True,
                     "ruta": str(file_path),
-                    "nombre": file_path.name,
+                    "nombre": nombre_visible_planilla(file_path.name),
                     "tamano": tamano_str,
                     "ultima_modificacion": mtime_str,
                     "hojas": [],
@@ -277,7 +284,7 @@ def parse_hoja_calculo(file_path: Path, sheet_name: Optional[str] = None) -> dic
             return {
                 "configurado": True,
                 "ruta": str(file_path),
-                "nombre": file_path.name,
+                "nombre": nombre_visible_planilla(file_path.name),
                 "tamano": tamano_str,
                 "ultima_modificacion": mtime_str,
                 "hojas": [],
@@ -292,7 +299,7 @@ def parse_hoja_calculo(file_path: Path, sheet_name: Optional[str] = None) -> dic
         return {
             "configurado": True,
             "ruta": str(file_path),
-            "nombre": file_path.name,
+            "nombre": nombre_visible_planilla(file_path.name),
             "tamano": tamano_str,
             "ultima_modificacion": mtime_str,
             "hojas": hojas,
@@ -307,7 +314,7 @@ def parse_hoja_calculo(file_path: Path, sheet_name: Optional[str] = None) -> dic
         return {
             "configurado": True,
             "ruta": str(file_path),
-            "nombre": file_path.name,
+            "nombre": nombre_visible_planilla(file_path.name),
             "tamano": tamano_str,
             "ultima_modificacion": mtime_str,
             "hojas": [],
@@ -708,13 +715,15 @@ def guardar_hoja_calculo(
     path_a_guardar = None
 
     if archivo and archivo.filename:
-        ext = Path(archivo.filename).suffix.lower()
-        if ext not in [".xlsx", ".xlsm", ".csv"]:
+        try:
+            nombre = nombre_seguro_archivo(archivo.filename)
+            validar_extension_planilla(nombre)
+        except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Formato de archivo no permitido. Debe ser .xlsx o .csv"
+                detail=str(e)
             )
-        unique_name = f"{uuid.uuid4()}_{archivo.filename}"
+        unique_name = f"{uuid.uuid4()}_{nombre}"
         target_path = PLANILLAS_DIR / unique_name
         try:
             with open(target_path, "wb") as buffer:

@@ -36,7 +36,7 @@
 
 ## Detectados en la revisión de la corrección de `shell=True` (2026-11-28)
 
-- **Mensaje desactualizado al subir planillas:** la rama `archivo` de `POST /api/hoja-calculo` acepta `.xlsm`, pero su mensaje dice "Debe ser .xlsx o .csv". Se podría reutilizar `validar_extension_planilla`.
+- ~~**Mensaje desactualizado al subir planillas:** la rama `archivo` de `POST /api/hoja-calculo` acepta `.xlsm`, pero su mensaje dice "Debe ser .xlsx o .csv". Se podría reutilizar `validar_extension_planilla`.~~ (hecho 2026-11-30, Tarea 8a)
 - **Macros en `.xlsm`:** `os.startfile` abre el `.xlsm` en Excel, y Excel puede ejecutar macros si el usuario las habilita. Es el comportamiento esperado, pero conviene saberlo si se vincula una planilla de origen desconocido.
 - **Sin `python` en el PATH ni `backend\venv`:** solo funciona `py -3.12`, que tiene las dependencias; `py` usa 3.13 por defecto y no las tiene. `start-backend.bat` asume un venv que no existe (ver el pendiente de la Tarea 2).
 
@@ -47,10 +47,10 @@
 
 ## Descubrimientos en pruebas manuales:
 
-- El nombre del excel aparece como **aebbad35-ea5f-486e-b28b-b457ee6d0cb1_ARRIENDOS 2025 MIGUEL IGNACIO.xlsx,** el cual no es su nombre de archivo y entorpece la vista.
-- La opción examinar para la ruta de carpeta en PC tira error "There was an error parsing the body". Probablemente sea porque de inicio no apunta a ninguna ruta, que apunte como default al escritorio.
-- La validación de monto del arriendo podría entorpecer si el precio no es redondeado, además es innecesario.
-- Corregir archivo duplicado en carpeta Dev y carpeta Orca, que permanezca solo en dev de ser posible.
+- ~~El nombre del excel aparece como **aebbad35-ea5f-486e-b28b-b457ee6d0cb1_ARRIENDOS 2025 MIGUEL IGNACIO.xlsx,** el cual no es su nombre de archivo y entorpece la vista.~~ (hecho 2026-11-30, Tarea 8a)
+- ~~La opción examinar para la ruta de carpeta en PC tira error "There was an error parsing the body". Probablemente sea porque de inicio no apunta a ninguna ruta, que apunte como default al escritorio.~~ (hecho 2026-11-30, Tareas 8a y 8b: la causa era el multipart vacío)
+- ~~La validación de monto del arriendo podría entorpecer si el precio no es redondeado, además es innecesario.~~ (hecho 2026-11-30, Tarea 8b: `step="1"`; se mantiene que sea mayor que 0)
+- ~~Corregir archivo duplicado en carpeta Dev y carpeta Orca, que permanezca solo en dev de ser posible.~~ (hecho 2026-11-30: se borró `orca/workspaces/gestor-arriendos/ruffe` después de comprobar que todo estaba en `C:\dev`)
 
 
 ## Detectados en la revisión de la Tarea 7a (2026-11-29)
@@ -59,3 +59,8 @@
 - **`worktree new-child` parte de `main`, no de la rama actual:** el worker de la 7a trabajó sobre `main` (37e8d77), sin los commits de seguridad de `claude-dev`. Para la 7b y la 7c conviene pasar `--base-branch claude-dev`, o hacer antes un commit WIP en `claude-dev`, para que el worker vea el código de la 7a.
 - **La lista de endpoints de `software_analisis.md` (sección 5)** tiene los números de línea de una salida de `grep` vieja. Se podría regenerar o quitar los números.
 - **Filtro "Atención":** hoy no incluye las propiedades con atraso. Se podría sumar `meses_atraso > 0` al filtro y a las métricas del encabezado.
+
+## Detectados en la revisión de la Tarea 8 (2026-11-30)
+
+- **`guardar_archivo` (portadas y contratos) sigue usando la extensión y el nombre del cliente:** la 8a limpió solo la subida de planillas. Es el mismo pendiente de "Validación de rutas" de la sección de seguridad; `nombre_seguro_archivo` ya existe y se puede reutilizar.
+- **Worktrees de Orca abiertos:** los worktrees `tarea8a-backend` y `tarea8b-frontend` siguen abiertos (Orca los deja así por defecto). Se pueden cerrar desde Orca cuando no se necesiten.

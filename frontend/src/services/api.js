@@ -183,9 +183,7 @@ export async function openHojaCalculo() {
  */
 export async function seleccionarCarpeta(rutaInicial = '') {
   const formData = new FormData();
-  if (rutaInicial) {
-    formData.append('ruta_inicial', rutaInicial);
-  }
+  formData.append('ruta_inicial', rutaInicial || '');
 
   const response = await fetch(`${API_BASE_URL}/api/seleccionar-carpeta`, {
     method: 'POST',

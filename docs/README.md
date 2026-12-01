@@ -133,7 +133,7 @@ Cierra las ventanas de consola **"Backend - Gestor Inmobiliario"** y la del fron
 1. Haz clic en **➕ Nueva Propiedad**, en la barra superior.
 2. Completa el nombre de la propiedad, el monto mensual del arriendo y las tres fechas: inicio, término del contrato y último reajuste IPC. Escribe las fechas como **dd/mm/aaaa** (las barras se agregan solas) o elígelas con el botón 📅. Si la fecha no existe, por ejemplo 31/04, el campo se marca en rojo como "Fecha inválida".
 3. En la sección **👤 Arrendatario**, escribe el **nombre del arrendatario**, que es obligatorio. El **teléfono** (por ejemplo `+56 9 1234 5678`) y el **correo** son opcionales.
-4. (Opcional) En el campo de carpeta, pulsa **📂 Examinar…** y elige en la ventana de Windows la carpeta de videos o evidencias. Esa ventana a veces se abre detrás del navegador: si no la ves, búscala en la barra de tareas. También puedes escribir o pegar la ruta a mano, por ejemplo `C:\Videos_Propiedades\Depto 1`.
+4. (Opcional) En el campo de carpeta, pulsa **📂 Examinar…** y elige en la ventana de Windows la carpeta de videos o evidencias. Si el campo está vacío, la ventana se abre en el Escritorio. Esa ventana a veces se abre detrás del navegador: si no la ves, búscala en la barra de tareas. También puedes escribir o pegar la ruta a mano, por ejemplo `C:\Videos_Propiedades\Depto 1`.
 5. (Opcional) Usa **Subir imagen** para la portada (JPG, PNG o WEBP) y **Subir contrato** para el PDF.
 6. Indica el **Día de Pago (1–31)**, el día del mes en que se cobra el arriendo, que es obligatorio. Si un mes no tiene ese día (por ejemplo el 31 en febrero), se usa el último día del mes.
 7. Haz clic en **Guardar Propiedad**. La tarjeta aparecerá en el listado con su semáforo.

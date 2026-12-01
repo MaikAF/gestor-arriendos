@@ -12,7 +12,7 @@ import unittest
 # Agregar el directorio padre al path para importar el módulo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from selector_carpeta import normalizar_ruta_inicial
+from selector_carpeta import normalizar_ruta_inicial, ruta_por_defecto
 
 
 class TestNormalizarRutaInicial(unittest.TestCase):
@@ -70,6 +70,53 @@ class TestNormalizarRutaInicial(unittest.TestCase):
             self.assertEqual(resultado, esperado)
         finally:
             os.rmdir(carpeta_temp)
+
+
+class TestRutaPorDefecto(unittest.TestCase):
+    """Tests para la funcion ruta_por_defecto"""
+
+    def _crear_home_con(self, carpetas):
+        home = tempfile.mkdtemp()
+        for carpeta in carpetas:
+            os.makedirs(os.path.join(home, *carpeta), exist_ok=True)
+        return home
+
+    def _borrar_home(self, home):
+        import shutil
+
+        shutil.rmtree(home, ignore_errors=True)
+
+    def _ejecutar(self, carpetas, esperado):
+        home = self._crear_home_con(carpetas)
+        try:
+            self.assertEqual(ruta_por_defecto(home), os.path.join(home, *esperado))
+        finally:
+            self._borrar_home(home)
+
+    def test_devuelve_desktop_si_existe(self):
+        self._ejecutar([["Desktop"]], ["Desktop"])
+
+    def test_devuelve_onedrive_escritorio_solo_si_existe(self):
+        self._ejecutar(
+            [["OneDrive", "Escritorio"]], ["OneDrive", "Escritorio"]
+        )
+
+    def test_desktop_gana_a_onedrive_desktop(self):
+        home = self._crear_home_con([["Desktop"], ["OneDrive", "Desktop"]])
+        try:
+            self.assertEqual(ruta_por_defecto(home), os.path.join(home, "Desktop"))
+        finally:
+            self._borrar_home(home)
+
+    def test_sin_ninguna_devuelve_home(self):
+        home = self._crear_home_con([])
+        try:
+            self.assertEqual(ruta_por_defecto(home), home)
+        finally:
+            self._borrar_home(home)
+
+    def test_home_inexistente_devuelve_none(self):
+        self.assertIsNone(ruta_por_defecto(r"C:\Carpeta\Que\No\Existe"))
 
 
 if __name__ == '__main__':
