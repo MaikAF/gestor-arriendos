@@ -6,7 +6,7 @@
 - **Purga del historial (decisión del usuario):** los archivos anteriores siguen en los commits ya hechos y en el remoto. Para borrarlos hay que reescribir el historial (`git filter-repo ... --invert-paths` + `push --force`), y eso es irreversible. Ver `docs/analisis_seguridad.md`, hallazgo 1.
 - ~~**`shell=True` con una ruta controlada por el usuario:** el respaldo de `abrir_hoja_calculo_local` en `backend/main.py:649` ejecuta `subprocess.Popen(["cmd","/c","start","",ruta], shell=True)`. La ruta viene de la BD y la escribe el usuario, así que hay riesgo de inyección de comandos.~~ (hecho 2026-11-28: se eliminó el respaldo y se valida la extensión al vincular y al abrir. Ficha en `docs/opencode_instructions.md`.)
 - ~~**Exposición en red:** uvicorn escucha en `--host 0.0.0.0` (`start-backend.bat`) y el CORS permite `allow_origins=["*"]` con `allow_credentials=True`. Cualquier equipo de la LAN, o cualquier web abierta en el navegador, puede listar, borrar o editar propiedades y disparar la apertura de carpetas y archivos. Sugerencia: usar `127.0.0.1` y aceptar como origen solo `http://localhost:3000`.~~ (hecho 2026-11-28: `127.0.0.1`, CORS restringido y verificación de `Origin` y `Host`. Ver `docs/historial/seguridad23_red.md`.)
-- **Validación de rutas:** `ruta_local` (hoja de cálculo) y `carpeta_videos_local` aceptan cualquier ruta del disco, y `guardar_archivo` usa la extensión que envía el cliente sin validarla para portadas y contratos.
+- ~~**Validación de rutas:** `ruta_local` (hoja de cálculo) y `carpeta_videos_local` aceptan cualquier ruta del disco, y `guardar_archivo` usa la extensión que envía el cliente sin validarla para portadas y contratos.~~ (descartado 2026-12-03: app de uso personal, no se consideran usos maliciosos.)
 - **Datos de prueba:** `Control_Arriendos_Ejemplo.xlsx` en la raíz. Revisar que no tenga datos reales.
 
 ## Otros
@@ -37,7 +37,7 @@
 ## Detectados en la revisión de la corrección de `shell=True` (2026-11-28)
 
 - ~~**Mensaje desactualizado al subir planillas:** la rama `archivo` de `POST /api/hoja-calculo` acepta `.xlsm`, pero su mensaje dice "Debe ser .xlsx o .csv". Se podría reutilizar `validar_extension_planilla`.~~ (hecho 2026-11-30, Tarea 8a)
-- **Macros en `.xlsm`:** `os.startfile` abre el `.xlsm` en Excel, y Excel puede ejecutar macros si el usuario las habilita. Es el comportamiento esperado, pero conviene saberlo si se vincula una planilla de origen desconocido.
+- ~~**Macros en `.xlsm`:** `os.startfile` abre el `.xlsm` en Excel, y Excel puede ejecutar macros si el usuario las habilita. Es el comportamiento esperado, pero conviene saberlo si se vincula una planilla de origen desconocido.~~ (descartado 2026-12-03: app de uso personal, no se consideran usos maliciosos.)
 - **Sin `python` en el PATH ni `backend\venv`:** solo funciona `py -3.12`, que tiene las dependencias; `py` usa 3.13 por defecto y no las tiene. `start-backend.bat` asume un venv que no existe (ver el pendiente de la Tarea 2).
 
 ## Detectados en la revisión de exposición en red (2026-11-28)
@@ -62,5 +62,5 @@
 
 ## Detectados en la revisión de la Tarea 8 (2026-11-30)
 
-- **`guardar_archivo` (portadas y contratos) sigue usando la extensión y el nombre del cliente:** la 8a limpió solo la subida de planillas. Es el mismo pendiente de "Validación de rutas" de la sección de seguridad; `nombre_seguro_archivo` ya existe y se puede reutilizar.
+- ~~**`guardar_archivo` (portadas y contratos) sigue usando la extensión y el nombre del cliente:** la 8a limpió solo la subida de planillas. Es el mismo pendiente de "Validación de rutas" de la sección de seguridad; `nombre_seguro_archivo` ya existe y se puede reutilizar.~~ (descartado 2026-12-03: app de uso personal, no se consideran usos maliciosos.)
 - **Worktrees de Orca abiertos:** los worktrees `tarea8a-backend` y `tarea8b-frontend` siguen abiertos (Orca los deja así por defecto). Se pueden cerrar desde Orca cuando no se necesiten.

@@ -18,11 +18,11 @@
 | 2 | 🔴 Alta | ~~La API escucha en `0.0.0.0` sin autenticación: cualquiera en tu red puede leer, editar o borrar todo~~ **Corregido 2026-11-28** (solo este PC: `127.0.0.1`) | Respondido: solo este PC |
 | 3 | 🔴 Alta | ~~CORS `*` con `allow_credentials=True`: cualquier web que visites puede operar la API~~ **Corregido 2026-11-28** | No (corrección segura) |
 | 4 | 🟠 Media | ~~`shell=True` con una ruta controlada por el usuario en `abrir_hoja_calculo_local`~~ **Corregido 2026-11-28** | No |
-| 5 | 🟠 Media | Se suben archivos con la extensión que manda el cliente y se sirven en `/uploads` (posible XSS almacenado) | No |
+| 5 | 🟠 Media | ~~Se suben archivos con la extensión que manda el cliente y se sirven en `/uploads` (posible XSS almacenado)~~ **Descartado 2026-12-03 (uso personal, sin usos maliciosos)** | No |
 | 6 | 🟠 Media | ~~Endpoints que abren programas o diálogos en el PC (`abrir-carpeta`, `hoja-calculo/abrir`, `seleccionar-carpeta`), alcanzables desde la red o desde webs~~ **Corregido 2026-11-28** con 2 y 3, más las verificaciones de `Origin` y `Host` | Se resuelve con 2 y 3 |
-| 7 | 🟠 Media | Dependencias con vulnerabilidades conocidas de DoS (starlette 0.37.2 y python-multipart 0.0.9) | No (actualizar y probar) |
-| 8 | 🟡 Baja | Sin límite de tamaño en las subidas | No |
-| 9 | 🟡 Baja | Los mensajes de error exponen rutas y excepciones internas (`detail=f"...{str(e)}"`) | No |
+| 7 | 🟠 Media | ~~Dependencias con vulnerabilidades conocidas de DoS (starlette 0.37.2 y python-multipart 0.0.9)~~ **Descartado 2026-12-03 (uso personal, sin usos maliciosos)** | No |
+| 8 | 🟡 Baja | ~~Sin límite de tamaño en las subidas~~ **Descartado 2026-12-03 (uso personal, sin usos maliciosos)** | No |
+| 9 | 🟡 Baja | ~~Los mensajes de error exponen rutas y excepciones internas (`detail=f"...{str(e)}"`)~~ **Descartado 2026-12-03 (uso personal, sin usos maliciosos)** | No |
 | 10 | 🟡 Baja | Los respaldos de migración (`arriendos.backup-*.db`) contienen los mismos datos personales | Informativo |
 | 11 | 🟡 Baja | `uvicorn --reload` en el script de uso diario | No |
 | 12 | ℹ️ Proceso | Los workers de IA ejecutaron git destructivo en el árbol compartido (incidente del 2026-11-27) | Sí (flujo de trabajo) |
@@ -89,6 +89,8 @@
 - La extensión se asigna en el servidor según el tipo verificado.
 - Opcional: servir `uploads` con `Content-Disposition: attachment` para tipos no permitidos y con el header `X-Content-Type-Options: nosniff`.
 
+**Estado (2026-12-03): descartado por decisión del usuario.** Es una app de uso personal, solo accesible desde este PC (`127.0.0.1`), así que no se consideran usos maliciosos.
+
 ### 6. 🟠 Endpoints que ejecutan acciones en el escritorio
 **Evidencia:** `POST /api/propiedades/{id}/abrir-carpeta` (`explorer`), `POST /api/hoja-calculo/abrir` (`os.startfile`) y `POST /api/seleccionar-carpeta` (diálogo tkinter, Tarea 4). Ninguno usa shell, salvo el punto 4.
 
@@ -103,15 +105,21 @@
 
 **Corrección:** ejecutar `pip install pip-audit && pip-audit -r backend/requirements.txt`, subir FastAPI, starlette y python-multipart a las versiones que indique, y repetir los tests (`python -m unittest discover -s backend`). En el frontend, `npm audit` en `frontend/`.
 
+**Estado (2026-12-03): descartado por decisión del usuario.** Es una app de uso personal, solo accesible desde este PC (`127.0.0.1`), así que no se consideran usos maliciosos.
+
 ### 8. 🟡 Sin límite de tamaño en las subidas
 **Evidencia:** `guardar_archivo` copia el stream completo (`shutil.copyfileobj`), y lo mismo hace la subida de planillas.
 
 **Corrección:** cortar a partir de un máximo razonable (por ejemplo 10 MB para imágenes, 20 MB para PDF y planillas), contando los bytes mientras se copia, y responder 413.
 
+**Estado (2026-12-03): descartado por decisión del usuario.** Es una app de uso personal, solo accesible desde este PC (`127.0.0.1`), así que no se consideran usos maliciosos.
+
 ### 9. 🟡 Mensajes de error con detalles internos
 **Evidencia:** varios `detail=f"... Detalle: {str(e)}"` (`main.py:131, 348, 466, 506, 621 y 696`) y rutas completas del disco en los mensajes 400.
 
 **Corrección:** devolver mensajes genéricos al cliente y registrar el detalle con `logging`. Las rutas del propio usuario pueden quedarse en los mensajes, porque ayudan a corregir errores, siempre que la API no esté expuesta (punto 2).
+
+**Estado (2026-12-03): descartado por decisión del usuario.** Es una app de uso personal, solo accesible desde este PC (`127.0.0.1`), así que no se consideran usos maliciosos.
 
 ### 10. 🟡 Respaldos de migración
 **Evidencia:** la migración (Tarea 5a) crea `backend/arriendos.backup-AAAAMMDD-HHMMSS.db`, una copia completa con datos personales. Ya está ignorada en git.
@@ -145,6 +153,6 @@
 ## Orden sugerido para corregir
 1. **Hoy:** el punto 1, pasos 1 y 3: sacar los datos personales del índice y hacer el repositorio privado. Decidir el paso 2 (purga del historial).
 2. **Rápido y reversible:** los puntos 3 (CORS), 4 (quitar `shell=True`), 11 (`--reload`) y 2 (`127.0.0.1`), si no usas otro dispositivo.
-3. **Siguiente iteración:** los puntos 5 y 8 (validación y límite de subidas), 6, 7 y 9.
+3. ~~**Siguiente iteración:** los puntos 5 y 8 (validación y límite de subidas), 6, 7 y 9.~~ (2026-12-03: 6 ya corregido; 5, 7, 8 y 9 descartados por ser una app de uso personal.)
 
 Puedo implementar 2, 3, 4, 5, 6, 8, 9 y 11 como una tarea normal (ficha, delegación y revisión) cuando lo apruebes. Los puntos 1.2 y 7 conviene que los ejecutes tú o que los apruebes explícitamente.
