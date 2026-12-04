@@ -89,13 +89,13 @@ Que la API solo sea alcanzable desde este PC y solo la puedan usar el frontend l
 Ran 58 tests in 0.518s
 
 OK
-[migraciones] Respaldo creado antes de migrar: C:\Users\MIGUEL~1\AppData\Local\Temp\tmpq5n82n_x\arriendos.backup-20261128-135121.db
+[migraciones] Respaldo creado antes de migrar: C:\Users\<usuario>\AppData\Local\Temp\tmpq5n82n_x\arriendos.backup-20261128-135121.db
 [migraciones] Columnas agregadas: propiedades.arrendatario_nombre, propiedades.arrendatario_telefono, propiedades.arrendatario_email, propiedades.dia_pago
-[migraciones] Respaldo creado antes de migrar: C:\Users\MIGUEL~1\AppData\Local\Temp\tmpfcygj812\arriendos.backup-20261128-135121.db
+[migraciones] Respaldo creado antes de migrar: C:\Users\<usuario>\AppData\Local\Temp\tmpfcygj812\arriendos.backup-20261128-135121.db
 [migraciones] Columnas agregadas: propiedades.arrendatario_nombre, propiedades.arrendatario_telefono, propiedades.arrendatario_email, propiedades.dia_pago
-[migraciones] Respaldo creado antes de migrar: C:\Users\MIGUEL~1\AppData\Local\Temp\tmp2zd1gglb\arriendos.backup-20261128-135121.db
+[migraciones] Respaldo creado antes de migrar: C:\Users\<usuario>\AppData\Local\Temp\tmp2zd1gglb\arriendos.backup-20261128-135121.db
 [migraciones] Columnas agregadas: propiedades.arrendatario_nombre, propiedades.arrendatario_telefono, propiedades.arrendatario_email, propiedades.dia_pago
-[migraciones] Respaldo creado antes de migrar: C:\Users\MIGUEL~1\AppData\Local\Temp\tmp024sb0hd\arriendos.backup-20261128-135121.db
+[migraciones] Respaldo creado antes de migrar: C:\Users\<usuario>\AppData\Local\Temp\tmp024sb0hd\arriendos.backup-20261128-135121.db
 [migraciones] Columnas agregadas: propiedades.arrendatario_nombre, propiedades.arrendatario_telefono, propiedades.arrendatario_email, propiedades.dia_pago
 ```
 

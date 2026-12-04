@@ -70,7 +70,7 @@ Que el usuario ingrese y edite el nombre (obligatorio), el teléfono y el correo
 - Al terminar, **envía `worker_done`** con el informe de cambios: archivos tocados, resumen y dudas. **Incluye el dispatchId**: un `worker_done` sin él es rechazado.
 
 ## Notas de entorno (errores repetibles)
-- Windows: las rutas con espacios (`C:\Users\Miguel Ignacio\...`) van siempre entre comillas.
+- Windows: las rutas con espacios (`C:\Users\<usuario>\...`) van siempre entre comillas.
 - Al terminar, envía siempre `worker_done` **con el dispatchId**. Cerrar el turno sin enviarlo deja la Dispatch abierta.
 - Lo que documentes o implementes debe coincidir con el código o con la ficha, no con lo que supones: copia los mensajes y etiquetas textualmente, con tildes. No corrijas un test para que coincida con un texto mal escrito.
 - Ejecuta `npm` siempre desde `frontend/`. Si lo corres en la raíz, crea un `package-lock.json` vacío fuera de alcance.

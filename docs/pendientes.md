@@ -47,7 +47,7 @@
 
 ## Descubrimientos en pruebas manuales:
 
-- ~~El nombre del excel aparece como **aebbad35-ea5f-486e-b28b-b457ee6d0cb1_ARRIENDOS 2025 MIGUEL IGNACIO.xlsx,** el cual no es su nombre de archivo y entorpece la vista.~~ (hecho 2026-11-30, Tarea 8a)
+- ~~El nombre del excel aparece como **aebbad35-ea5f-486e-b28b-b457ee6d0cb1_ARRIENDOS 2025 <nombre>.xlsx,** el cual no es su nombre de archivo y entorpece la vista.~~ (hecho 2026-11-30, Tarea 8a)
 - ~~La opción examinar para la ruta de carpeta en PC tira error "There was an error parsing the body". Probablemente sea porque de inicio no apunta a ninguna ruta, que apunte como default al escritorio.~~ (hecho 2026-11-30, Tareas 8a y 8b: la causa era el multipart vacío)
 - ~~La validación de monto del arriendo podría entorpecer si el precio no es redondeado, además es innecesario.~~ (hecho 2026-11-30, Tarea 8b: `step="1"`; se mantiene que sea mayor que 0)
 - ~~Corregir archivo duplicado en carpeta Dev y carpeta Orca, que permanezca solo en dev de ser posible.~~ (hecho 2026-11-30: se borró `orca/workspaces/gestor-arriendos/ruffe` después de comprobar que todo estaba en `C:\dev`)
@@ -72,3 +72,18 @@
 - **`start-app.bat` con la entrada redirigida:** `timeout /t 2` falla ("No es compatible la redirección de entradas") si el lanzador se ejecuta desde otro programa con stdin redirigido, como un agente. Con doble clic o el acceso directo no pasa. Se podría cambiar por `ping -n 3 127.0.0.1 >nul`.
 - **OmniRoute escucha en `0.0.0.0` sin API key:** está fuera del proyecto. El proxy de modelos de OpenCode lo avisa al arrancar. Para limitarlo a este PC, agrega `OMNIROUTE_SERVER_HOST=127.0.0.1` en `C:\Users\<usuario>\.omniroute\.env`.
 - **Carpetas con el historial viejo:** `C:\dev\gestor-arriendos-viejo` y `C:\dev\gestor-arriendos-respaldo.git` todavía contienen los datos personales purgados. Bórralas cuando confirmes que todo funciona (es irreversible, por eso no se hizo en modo ausente). Lo mismo para la rama local `MaikAF/read-claude-md-instructions`, que no se subió al repositorio nuevo.
+
+## Detectados en la revisión de la Tarea 10 (2026-12-04)
+
+- **Ícono de la pestaña:** `frontend/index.html` referencia `/vite.svg`, que no existe (404 en `gestor.log`). La pestaña queda sin ícono. Se podría copiar `multimedia/icon.png` a `frontend/public/` y apuntar el `<link rel="icon">` a él.
+- **Suspensión del PC:** si el equipo se suspende con la app abierta, al volver el servidor puede haberse apagado por falta de latidos, y la pestaña muestra "No se pudo conectar…". Basta con abrir la app de nuevo desde el acceso directo. Si molesta, se puede subir `ESPERA_SIN_LATIDO` en `backend/arranque.py`.
+- **`test_selector_carpeta.py`:** la 10a le quitó los docstrings. No afecta a los tests.
+- **Sin firma digital:** el cliente verá SmartScreen la primera vez (decisión del usuario: sin costo).
+- **Worktrees de Orca abiertos:** `tarea9a-scripts`, `tarea9b-frontend` y `tarea10a`–`tarea10d` siguen abiertos. Se pueden cerrar desde Orca.
+
+## Antes de hacer público el repositorio (2026-12-04)
+
+- **Correo en los commits:** los commits hechos desde este PC tienen como autor `MaikAF <correo personal de Gmail>`. Al hacer público el repositorio, ese correo queda visible en el historial. Si no quieres que se vea, configura `git config user.email <id>+MaikAF@users.noreply.github.com` para los próximos commits. Para ocultarlo en los anteriores habría que reescribir el historial otra vez, y eso es irreversible.
+- ~~**Nombre real en la documentación interna:** `docs/historial/*.md` (rutas `C:\Users\<nombre>\...`) y `docs/pendientes.md` (nombre de una planilla) contienen tu nombre. Además, `docs/claude.md`, `docs/informe_ausente.md`, `docs/opencode_instructions.md` y `docs/historial/` son documentos del proceso de desarrollo con agentes. Decide si se publican tal cual, se limpian o se sacan del repositorio.~~ (hecho 2026-12-04: en los archivos actuales el nombre se reemplazó por `<usuario>`/`<nombre>` y los documentos de proceso se conservan. El historial de git anterior todavía contiene esas líneas, igual que el nombre de autor de los commits.)
+- ~~**Licencias de terceros dentro del instalador:** las licencias MIT y BSD de las dependencias piden incluir su aviso al distribuir binarios. Hoy el `Setup.exe` no incluye esos textos. Sugerencia: generar un `THIRD_PARTY_LICENSES.txt` (por ejemplo con `pip-licenses` y `npx license-checker`), agregarlo en `[Files]` del `.iss` y en el repositorio.~~ (hecho 2026-12-04: `packaging/licencias_terceros.py`, sin dependencias, genera `THIRD_PARTY_LICENSES.txt` en cada `build.bat`; el instalador copia ese archivo y `LICENSE.txt` a la carpeta del programa.)
+- **Publicar el instalador:** el README indica descargar `GestorInmobiliario-Setup-1.0.0.exe` desde *Releases*. Hay que crear el Release `v1.0.0` en GitHub y subir el `.exe` como *asset* (no se versiona en git).

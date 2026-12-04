@@ -4,6 +4,8 @@ Documento de arquitectura para desarrolladores y agentes. Permite entender el si
 
 ## 1. Resumen de arquitectura
 
+**Versión instalada (Tarea 10):** `GestorInmobiliario.exe` (PyInstaller, modo carpeta) ejecuta `lanzador.py`. Elige un puerto libre, arranca uvicorn en el mismo proceso, sirve la API, `/uploads` y el frontend compilado en el mismo origen `http://127.0.0.1:<puerto>/`, y abre el navegador. Se apaga solo cuando la pestaña deja de enviar `POST /api/latido`. Los datos van a `%LOCALAPPDATA%\GestorInmobiliario` (`rutas.py`). En desarrollo, todo sigue como en el diagrama de abajo.
+
 ```
 frontend (React + Vite + Tailwind, puerto 3000)
         ⇄  HTTP/JSON + FormData
@@ -44,7 +46,11 @@ Capas:
 | `main.py` | App FastAPI (~650 líneas): endpoints REST, cálculo de alertas (`calcular_alerta`), guardado de archivos (`guardar_archivo`), parseo de hoja de cálculo (`parse_hoja_calculo`), montado estático `/uploads`, CORS. |
 | `models.py` | Modelos SQLAlchemy: `Propiedad` (tabla `propiedades`) y `Configuracion` (tabla `configuraciones`). |
 | `schemas.py` | Esquemas Pydantic: `AlertaInfo`, `PropiedadBase`/`PropiedadCreate`/`PropiedadResponse`, `HojaCalculoInfo`. |
-| `database.py` | Engine SQLite (`arriendos.db`), `SessionLocal`, `Base`, dependencia `get_db`. |
+| `database.py` | Engine SQLite (`arriendos.db` en `rutas.preparar_carpeta_datos()`), `SessionLocal`, `Base`, dependencia `get_db`. |
+| `rutas.py` | Módulo puro de rutas. `carpeta_datos()`: `GESTOR_DATA_DIR` si está definida; si no, `%LOCALAPPDATA%\GestorInmobiliario` empaquetado o `backend/` en desarrollo. `preparar_carpeta_datos()` la crea con `uploads/{contratos,portadas,planillas}`. `carpeta_frontend()`: `_MEIPASS/frontend_dist` empaquetado, o `frontend/dist`; `None` si no hay `index.html`. `comando_selector()` arma el subproceso de "Examinar" (`exe --seleccionar-carpeta` o `python selector_carpeta.py`, más `--salida <json>`). Tests en `test_rutas.py`. |
+| `arranque.py` | Módulo puro del lanzador: `RegistroActividad` y `ACTIVIDAD` (último latido, thread-safe), `debe_cerrar()` (180 s sin ningún latido o 150 s desde el último), `puerto_libre()`, `leer_instancia`/`escribir_instancia` (`instancia.json`) e `instancia_responde()`. Tests en `test_arranque.py`. |
+| `lanzador.py` | Punto de entrada del `.exe`. Con `--seleccionar-carpeta` solo ejecuta el selector. Si no: redirige stdout/stderr a `gestor.log` (en un `.exe` sin consola son `None`), aplica la instancia única, pone el puerto libre en `GESTOR_PUERTO`, importa `main` y corre `uvicorn.Server` en el hilo principal. Un hilo `vigilar` abre el navegador y apaga el servidor por inactividad. |
+| `requirements-build.txt` | `requirements.txt` + PyInstaller (solo para `build.bat`). |
 | `selector_carpeta.py` | Script independiente (solo stdlib + tkinter): abre `filedialog.askdirectory` al frente (`-topmost`, más `lift()` y `focus_force()` sobre la raíz oculta) y escribe `{"ruta": ...}` en stdout. `normalizar_ruta_inicial()` valida la carpeta inicial; si no hay una válida, `ruta_por_defecto()` usa el Escritorio (`Desktop`, `OneDrive\Desktop`, `OneDrive\Escritorio` o `Escritorio`, y si no, la carpeta del usuario). Lo invoca `POST /api/seleccionar-carpeta`. |
 | `migraciones.py` | Migraciones aditivas al arrancar (`aplicar_migraciones(engine, DB_PATH)`, llamado en `main.py` tras `create_all`): detecta columnas faltantes de `COLUMNAS_ADITIVAS`, respalda la BD (`arriendos.backup-<fecha>.db`, ignorado en git) y ejecuta solo `ALTER TABLE ADD COLUMN` en una transacción. Idempotente. |
 | `validaciones.py` | `validar_contacto(nombre, telefono, email)`: normaliza y valida el contacto del arrendatario; lanza `ValueError` con mensaje en español (la API lo convierte en 400). | También `validar_dia_pago(valor)` → entero 1..31 (solo dígitos ASCII) y `validar_meses_atraso(valor)` → entero -12..120 (regex `^-?[0-9]{1,3}$`). `nombre_seguro_archivo(nombre)` deja solo el último componente del nombre de un archivo subido (anti *path traversal*; `ValueError` si queda vacío, `.` o `..`). `nombre_visible_planilla(nombre)` quita el prefijo `<uuid>_` con que se guardan las planillas subidas.
@@ -75,7 +81,7 @@ Capas:
 | `components/DateInput.jsx` | Campo de fecha controlado: muestra y acepta dd/mm/aaaa (máscara), emite ISO `YYYY-MM-DD` u `''` y tiene un botón 📅 que abre el selector nativo de un `<input type="date">` oculto. Usado en `NewPropertyModal` y `EditPropertyModal`. El prop `variant` (`'new'` por defecto, o `'edit'`) elige el estilo del input para que coincida con los demás campos de cada modal. |
 | `components/AtrasoInput.jsx` | Campo controlado "Estado de pago (meses de atraso)":<br>• botones − y +, limitados a -12..120;<br>• un input que acepta `-` y hasta 3 dígitos;<br>• el atajo "Está al día" (pone `'0'`);<br>• una etiqueta en vivo (🟢, 🔴 o 🔵) y el error de `validarMesesAtraso`.<br>Props: `value` (string), `onChange(string)` y `size` (`'md'` para crear, `'sm'` para editar). Se usa en `NewPropertyModal` (valor inicial `'0'`) y en `EditPropertyModal` (precarga `meses_atraso`, con una nota ámbar si es `null`). |
 | `components/Toast.jsx` | Notificaciones temporales (éxito, error, advertencia, info). Opcionales: `duration` en ms (por defecto 4000) y `action {label, onClick}`, que muestra un botón, por ejemplo "Deshacer". |
-| `services/api.js` | Capa de consumo de API: `fetchPropiedades`, `createPropiedad`, `deletePropiedad`, `openLocalFolder`, `getMediaUrl`, `updatePropiedad`, `fetchHojaCalculo`, `saveHojaCalculo`, `deleteHojaCalculo`, `openHojaCalculo`, `registrarPago(id, cantidad=1)`. |
+| `services/api.js` | Capa de consumo de API: `fetchPropiedades`, `createPropiedad`, `deletePropiedad`, `openLocalFolder`, `getMediaUrl`, `updatePropiedad`, `fetchHojaCalculo`, `saveHojaCalculo`, `deleteHojaCalculo`, `openHojaCalculo`, `registrarPago(id, cantidad=1)`. En producción `API_BASE_URL` es `''` (mismo origen); en desarrollo, `VITE_API_URL` o `http://localhost:8000`. `enviarLatido()` hace `POST /api/latido` y nunca lanza errores. |
 | `utils/formatters.js` | Formateo de moneda (`formatCurrency`, CLP es-CL), fechas dd/mm/aaaa (`formatDate`, `isoToDisplay`, `displayToIso`, `maskDateInput`) y estilos de semáforo (`getAlertStyle`). |
 | `utils/formatters.test.mjs` | Tests unitarios de `formatters.js` con `node:test`, sin dependencias: `node --test src/utils/formatters.test.mjs` desde `frontend/`. |
 | `utils/atencion.js` | `requiereAtencion(propiedad)`: `true` si la alerta es roja, amarilla, naranja o urgente, o si `meses_atraso > 0`. La usa `App.jsx` para la pestaña "Requieren Atención", su contador y la tarjeta "Requieren Acción". Tests en `utils/atencion.test.mjs`. |
@@ -92,6 +98,7 @@ Capas:
 | `start-backend-dev.bat` | Igual que `start-backend.bat`, pero con `--reload` (desarrollo). |
 | `install.bat` | Instalación desde cero: comprueba `py -3.12`, crea o reutiliza `backend\venv`, instala `requirements.txt`, comprueba `npm` y ejecuta `call npm install` en `frontend/`. Se detiene con `Error en el paso: ...` si algo falla. |
 | `start-frontend.bat` | Entra a `frontend/` y ejecuta `npm run dev` (Vite, puerto 3000). Si falta `node_modules`, avisa que hay que ejecutar `install.bat` y sale con código 1. |
+| `build.bat` | Genera el instalador: `pip install -r backend/requirements-build.txt`, `npm run build`, PyInstaller con `packaging/gestor.spec` (onedir, sin consola, sin UPX, `frontend/dist` como `frontend_dist`) genera `THIRD_PARTY_LICENSES.txt` con `packaging/licencias_terceros.py` (solo stdlib: licencias de Python, Tcl/Tk, el cierre de dependencias de `requirements.txt` y las dependencias de producción del frontend) e Inno Setup con `packaging/instalador.iss` (copia `LICENSE.txt` y `THIRD_PARTY_LICENSES.txt` a `{app}`, `AppId` fijo, `PrivilegesRequired=lowest`, en español; los datos de `%LOCALAPPDATA%\GestorInmobiliario` se conservan al desinstalar). Salida: `packaging/Output/`. |
 | `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. La ruta del proyecto es `$PSScriptRoot` (la carpeta del script), o la carpeta actual si se pega en una consola. El `.lnk` está en `.gitignore`. |
 
 ## 4. Modelo de datos
@@ -133,6 +140,8 @@ Desde `backend/models.py` y `backend/schemas.py`.
 
 ## 5. Endpoints (desde `backend/main.py`)
 
+Además de la API, si existe el frontend compilado (`rutas.carpeta_frontend()`), `main.py` lo monta en `/` con `StaticFiles(html=True)` al final del archivo, después de todas las rutas.
+
 Para ubicar cada endpoint en el código, usa `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`. Los números de línea no se listan aquí porque cambian con cada edición.
 
 | Método | Ruta | Propósito | Entrada | Salida |
@@ -147,7 +156,8 @@ Para ubicar cada endpoint en el código, usa `grep -nE "@app\.(get|post|put|dele
 | DELETE | `/api/hoja-calculo` | Desvincula la hoja de cálculo configurada. | — | `{"message": ...}` |
 | POST | `/api/hoja-calculo/abrir` | Abre la hoja de cálculo en el programa predeterminado de Windows (Excel). | — | `{"message": ...}` |
 | POST | `/api/propiedades/{id}/registrar-pago` | Botón "Renta pagada" (`cantidad=1`: avanza `pagado_hasta` un mes) o "Deshacer" (`cantidad=-1`). | Path: `id`; Form: `cantidad` (`"1"` o `"-1"`, por defecto `"1"`). Responde 400 con otra cantidad o si se sale de -12..120, 404 si no existe la propiedad y 409 si no tiene estado de pago registrado. | `PropiedadResponse` |
-| POST | `/api/seleccionar-carpeta` | Abre el diálogo nativo "Seleccionar carpeta" de Windows en un subproceso (`selector_carpeta.py`, tkinter) y devuelve la carpeta elegida. Bloquea hasta que el usuario elige o cancela (timeout 600 s → 504). | Form: `ruta_inicial` (carpeta inicial; el frontend lo envía siempre, vacío si no hay ruta, porque un multipart sin campos da 400 "There was an error parsing the body"). Sin ruta válida, el diálogo abre en el Escritorio. | `{"ruta": str | null}` |
+| POST | `/api/latido` | La pestaña abierta avisa que sigue en uso (cada 20 s, `enviarLatido` en `App.jsx`). El lanzador apaga el servidor cuando dejan de llegar. | — | `{"ok": true, "app": "GestorInmobiliario"}` |
+| POST | `/api/seleccionar-carpeta` | Abre el diálogo nativo "Seleccionar carpeta" de Windows en un subproceso (`rutas.comando_selector`: `selector_carpeta.py` en desarrollo o `GestorInmobiliario.exe --seleccionar-carpeta` empaquetado; el JSON vuelve por un archivo temporal `--salida`) y devuelve la carpeta elegida. Bloquea hasta que el usuario elige o cancela (timeout 600 s → 504). | Form: `ruta_inicial` (carpeta inicial; el frontend lo envía siempre, vacío si no hay ruta, porque un multipart sin campos da 400 "There was an error parsing the body"). Sin ruta válida, el diálogo abre en el Escritorio. | `{"ruta": str | null}` |
 
 ## 6. Flujos principales
 

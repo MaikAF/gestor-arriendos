@@ -66,7 +66,7 @@ Que el usuario siempre vea y escriba las fechas como **dd/mm/aaaa**, sin importa
 - Al terminar, **envía `worker_done`** con el informe de cambios: archivos tocados, resumen y dudas.
 
 ## Notas de entorno (errores repetibles)
-- Windows: las rutas con espacios (`C:\Users\Miguel Ignacio\...`) van siempre entre comillas.
+- Windows: las rutas con espacios (`C:\Users\<usuario>\...`) van siempre entre comillas.
 - Al terminar, envía siempre `worker_done` con el informe. Cerrar el turno sin enviarlo deja la Dispatch abierta.
 - Lo que documentes o implementes debe coincidir con el código, no con lo que supones: copia las reglas y etiquetas textualmente desde el fuente.
 - Ejecuta `npm` siempre desde `frontend/`. Si lo corres en la raíz, crea un `package-lock.json` vacío fuera de alcance.

@@ -41,7 +41,10 @@ from atraso import (
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
-from seguridad_red import ORIGENES_PERMITIDOS, HOSTS_PERMITIDOS, origen_permitido
+from seguridad_red import ORIGENES_PERMITIDOS, HOSTS_PERMITIDOS, origen_permitido, leer_puerto
+
+# Puerto del propio servidor cuando lo arranca lanzador.py (GESTOR_PUERTO); None en desarrollo
+PUERTO_PROPIO = leer_puerto(os.environ.get("GESTOR_PUERTO"))
 
 # Inicializar base de datos y crear tablas automáticamente
 models.Base.metadata.create_all(bind=engine)
@@ -74,7 +77,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(HOSTS_PERMITIDOS))
 
 @app.middleware("http")
 async def verificar_origen(request, call_next):
-    if not origen_permitido(request.headers.get("origin")):
+    if not origen_permitido(request.headers.get("origin"), PUERTO_PROPIO):
         return JSONResponse(status_code=403, content={"detail": "Origen no permitido."})
     return await call_next(request)
 
@@ -885,6 +888,15 @@ def seleccionar_carpeta_endpoint(
             os.unlink(archivo)
         except FileNotFoundError:
             pass
+
+
+@app.post("/api/latido")
+def latido():
+    """Endpoint de latido de actividad para detección de inactividad."""
+    from arranque import ACTIVIDAD
+    ACTIVIDAD.registrar()
+    return {"ok": True, "app": "GestorInmobiliario"}
+
 
 # Frontend compilado (solo si existe frontend/dist o la app está empaquetada)
 FRONTEND_DIR = carpeta_frontend()

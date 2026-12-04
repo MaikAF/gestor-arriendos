@@ -25,7 +25,12 @@ echo Generando ejecutable con PyInstaller...
 backend\venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --distpath packaging\dist --workpath packaging\build packaging\gestor.spec
 if errorlevel 1 (set "PASO=generar el ejecutable con PyInstaller" & goto :error)
 
-:: 5. Inno Setup
+:: 5. Licencias de terceros (THIRD_PARTY_LICENSES.txt, se incluye en el instalador)
+echo Generando licencias de terceros...
+backend\venv\Scripts\python.exe packaging\licencias_terceros.py
+if errorlevel 1 (set "PASO=generar las licencias de terceros" & goto :error)
+
+:: 6. Inno Setup
 set "ISCC_PATH=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if exist "%ISCC_PATH%" goto :compilar
 set "ISCC_PATH=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"

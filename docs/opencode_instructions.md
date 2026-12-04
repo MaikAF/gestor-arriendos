@@ -321,19 +321,76 @@ Cualquier `.py` del backend, el frontend y la documentación. `lanzador.py` toda
 
 ## Reporte (OpenCode)
 ### 10a
-_Pendiente._
+El worker `ctx_c96588529c6b` trabajó en el worktree `tarea10a` sobre `a345ce8`. **Terminó sin enviar `worker_done`**; Claude revisó su worktree directamente. Informe en `Reporte_10a.md`.
 
 ### 10b
-_Pendiente._
+El worker `ctx_eff895a57006` trabajó en el worktree `tarea10b` sobre `a345ce8` y terminó con `worker_done`. Informe:
+- 3 archivos;
+- 84 tests OK;
+- build OK;
+- 0 apariciones de `localhost:8000` en `dist`.
 
 ### 10c
-_Pendiente._
+El worker `ctx_5d531deae495` trabajó en el worktree `tarea10c` sobre `09928af`. **Terminó sin enviar `worker_done`**; Claude revisó su worktree directamente. Informe en `Reporte_10c.md`.
 
 ### 10d
-_Pendiente._
+El worker `ctx_36c648db932a` trabajó en el worktree `tarea10d` sobre `a345ce8` y terminó con `worker_done`. Informe:
+- `ast.parse` del spec OK;
+- greps OK;
+- smoke test de `build.bat` sin venv OK.
 
 ## Revisión (Claude)
-_Pendiente._
+### 10b — 2026-12-04
+- **Veredicto: aprobada.** Son 3 archivos (+31/−4) y el diff coincide con la ficha. Integrada sin cambios.
+
+### 10d — 2026-12-04
+- **Veredicto: aprobada con correcciones.** Corregí, entre otras cosas:
+  1. `gestor.spec` redefinía `SPECPATH` con `__file__`, que no existe al ejecutar un spec (`NameError`).
+  2. Los `hiddenimports` de uvicorn se agregaban **después** de `Analysis`, así que no tenían efecto.
+  3. `EXE` recibía `binaries` y `datas`, y `COLLECT` recibía `a.scripts`: no era la estructura de *onedir*.
+  4. Usaba `upx=True`, que aumenta los falsos positivos del antivirus.
+  5. `instalador.iss` definía el `AppId` pero **no lo usaba** en `[Setup]` (sin él, las actualizaciones no reemplazan a la versión anterior), y la tarea del Escritorio tenía `unchecked`.
+  6. `build.bat` tenía saltos de línea LF, no hacía `pause` en los errores y tenía un `popd` duplicado.
+- **Corrección de Claude:** reescribí `gestor.spec` y `build.bat` (CRLF, `goto` y `pause`), y en el `.iss` agregué `AppId={#AppId}` y quité `unchecked`.
+
+### 10a — 2026-12-04
+- **Veredicto: aprobada.** Son 4 archivos modificados y 2 nuevos, sobre la base correcta. `unittest` pasa 125 tests (109 + 16).
+- **Desviación aceptada:** reescribió `test_selector_carpeta.py` completo y le quitó docstrings y comentarios. Conserva los 11 tests anteriores (comparé los nombres) y agrega 4.
+- **Commit WIP local `09928af`** (10a, 10b y 10d), para que la 10c partiera con `rutas.py`. Sin push.
+
+### 10c — 2026-12-04
+- **Veredicto: aprobada parcialmente; Claude reescribió `lanzador.py`.**
+  - **Correctos:** `arranque.py`, `seguridad_red.py` (`leer_puerto` y `puerto_propio`), sus tests y el endpoint `/api/latido`. Agregué `"ok": True` a la respuesta del latido.
+  - **`lanzador.py` no seguía la ficha y no habría funcionado empaquetado:**
+    - ejecutaba `python -m uvicorn` como **subproceso**: en el `.exe` no hay `python`, y como el latido se registraba en otro proceso, el servidor se habría apagado a los 3 minutos aunque la pestaña siguiera abierta;
+    - exigía `GESTOR_DATA_DIR`;
+    - no tenía el modo `--seleccionar-carpeta`;
+    - no abría el navegador;
+    - no redirigía stdout/stderr a `gestor.log` (un `.exe` sin consola los tiene en `None`).
+
+    Lo escribí según el diseño de la ficha.
+
+### Verificación integrada (b), ejecutada una vez por Claude
+| Prueba | Resultado |
+|---|---|
+| `unittest discover` (backend) | `Ran 151 tests … OK` |
+| `npm run build` | OK; `localhost:8000` no aparece en `dist/assets/*.js` |
+| uvicorn con `GESTOR_DATA_DIR` temporal (10a) | `/` sirve `index.html`; `/api/propiedades` y `/docs` dan 200; la BD y `uploads/` se crean en la carpeta temporal, no en `backend/` |
+| `lanzador.py` en desarrollo | Puerto libre (60013), `instancia.json`, `index` 200. Latido con `Origin` propio: 200; con otro puerto: 403. La segunda ejecución sale con 0 y no levanta otro servidor. La pestaña real cargó la app y envía latidos |
+| `build.bat` | Exit 0 → `packaging\Output\GestorInmobiliario-Setup-1.0.0.exe` (21,9 MB) |
+| `GestorInmobiliario.exe` empaquetado, con datos temporales | Arranca sin consola; sirve `index`; `/api/propiedades` devuelve `[]`; crea `arriendos.db`, `uploads/` y `gestor.log`. `--seleccionar-carpeta` deja el diálogo abierto (cerrado a mano) |
+| `Setup.exe` silencioso en una carpeta de prueba, y desinstalación | Exit 0. Instala el exe, el desinstalador, el menú Inicio y la entrada en el registro (`{7D3F2A91…}_is1`). Al desinstalar, se borra todo |
+| Apagado por inactividad | Después de que el usuario cerró las pestañas, las dos instancias (desarrollo y `.exe`) se apagaron solas: el log dice "Sin actividad del navegador: se apaga el servidor." (19:18:46 y 19:18:48), se borró `instancia.json`, los puertos 60013 y 51098 quedaron libres y no queda ningún proceso `GestorInmobiliario` |
+
+**No probado por Claude:** "Examinar" completo desde la UI empaquetada, el asistente gráfico de instalación y SmartScreen en otro PC.
+
+### Prueba manual (usuario) — pendiente
+1. ~~**Apagado:** cerrar las pestañas de prueba.~~ Verificado por Claude el 2026-12-04.
+2. **Instalador:** ejecuta `packaging\Output\GestorInmobiliario-Setup-1.0.0.exe` con doble clic. El asistente aparece en español, crea el acceso directo y abre la app en el navegador. La app queda vacía: es la carpeta de datos del cliente, `%LOCALAPPDATA%\GestorInmobiliario`.
+3. **Uso:** crea una propiedad con portada y contrato, usa "Examinar…" (el diálogo debe abrirse) y vincula una planilla.
+4. **Reabrir:** con la pestaña abierta, vuelve a pulsar el acceso directo: se abre otra pestaña de la misma instancia.
+5. **Desinstalar** desde *Configuración → Aplicaciones*: `%LOCALAPPDATA%\GestorInmobiliario` sigue existiendo, con tus datos de prueba. Bórralo a mano si quieres dejar el PC limpio.
+6. **En el PC del cliente:** "Windows protegió su PC" → Más información → Ejecutar de todas formas.
 
 ## Notas de entorno (errores repetibles)
 - `grep` con patrones que contienen `*` o `.`: usa `grep -F` para buscar el texto literal.
@@ -352,3 +409,5 @@ _Pendiente._
 - La plantilla anidada `${`...`}` dentro de un `className` compila, pero mete el código como texto en las clases. Y `new FormData().append(...)` devuelve `undefined`: arma el FormData antes de pasarlo como `body`. Ni el build ni los tests detectan ninguno de los dos.
 - Si un worker de OpenCode falla con `ECONNREFUSED`, el proxy de modelos OmniRoute (`localhost:20128`) está detenido. El supervisor lo inicia con `omniroute serve --daemon --no-open` y le pide al worker que retome con `orchestration send`.
 - En los `.bat`, un `)` dentro de un `echo` que está en un bloque `if (...)` cierra el bloque antes de tiempo. Usa `goto` a una etiqueta, o escapa con `^)`. Ejecuta siempre el smoke test de un `.bat` con `echo.| cmd /c archivo.bat`.
+- Los workers de OpenCode a veces terminan **sin `worker_done`** (escalación "stopped without reporting"). Revisa su worktree directamente: el trabajo suele estar completo.
+- Los procesos que se lanzan con `subprocess` o con `python -m uvicorn` no existen dentro de un `.exe` de PyInstaller: todo lo que se ejecute empaquetado debe correr en el mismo proceso o volver a llamar a `sys.executable` con un argumento propio (como `--seleccionar-carpeta`).

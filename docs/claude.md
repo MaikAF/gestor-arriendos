@@ -36,6 +36,8 @@ TAREAS (Tacha las ya realizadas, realiza una por iteración):
 
 -~~Pendientes de arranque, interfaz y diálogo: `install.bat`, validación del venv y de `node_modules`, `--reload` solo en desarrollo, `create-shortcut.ps1` con `$PSScriptRoot`, diálogo Examinar al frente, filtro "Atención" con atraso y estilo de las fechas al editar.~~ (hecho 2026-12-03, modo ausente: Tareas 9a y 9b; ficha en `docs/opencode_instructions.md`; prueba manual del usuario pendiente.)
 
+-~~Instalador para Windows (entrega 1.0): `Setup.exe` con Inno Setup, app empaquetada con PyInstaller (carpeta), datos en `%LOCALAPPDATA%\GestorInmobiliario`, puerto automático, pestaña del navegador sin consolas y apagado por inactividad.~~ (hecho 2026-12-04: Tareas 10a–10d; ficha en `docs/opencode_instructions.md`; prueba manual del usuario pendiente.)
+
 
 
 &nbsp;
