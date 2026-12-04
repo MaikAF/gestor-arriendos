@@ -3,8 +3,11 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from rutas import preparar_carpeta_datos
+
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / 'arriendos.db'
+DATOS_DIR = preparar_carpeta_datos()
+DB_PATH = DATOS_DIR / 'arriendos.db'
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 # check_same_thread: False is needed for SQLite to run in multithreaded environments like FastAPI

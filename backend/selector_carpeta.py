@@ -5,9 +5,10 @@ Uso: python selector_carpeta.py [ruta_inicial]
 Salida: JSON en una sola línea: {"ruta": "<ruta>|null}
 """
 
+import argparse
+import json
 import os
 import sys
-import json
 from typing import Optional
 
 import tkinter as tk
@@ -93,10 +94,41 @@ def seleccionar_carpeta(ruta_inicial: str | None = None) -> dict:
         root.destroy()
 
 
+def main(argv: list) -> int:
+    """Ejecuta el selector de carpeta.
+
+    Con argparse recibe ruta_inicial (posicional opcional) y --salida (opcional).
+    Si viene --salida, escribe el JSON en ese archivo (UTF-8).
+    En los dos casos, si sys.stdout no es None, lo imprime también.
+    Devuelve 0.
+    """
+    parser = argparse.ArgumentParser(
+        description="Selector de carpeta multimedia"
+    )
+    parser.add_argument(
+        "ruta_inicial",
+        nargs="?",
+        help="Ruta inicial para el selector",
+        default=None,
+    )
+    parser.add_argument(
+        "--salida",
+        help="Archivo donde escribir el JSON resultante",
+        default=None,
+    )
+    args = parser.parse_args(argv)
+
+    resultado = seleccionar_carpeta(args.ruta_inicial)
+
+    if args.salida:
+        with open(args.salida, "w", encoding="utf-8") as f:
+            json.dump(resultado, f)
+
+    if sys.stdout is not None:
+        print(json.dumps(resultado))
+
+    return 0
+
+
 if __name__ == "__main__":
-    # Obtener ruta inicial opcional desde argumentos
-    ruta_arg = sys.argv[1] if len(sys.argv) > 1 else None
-    
-    # Ejecutar selector y escribir resultado JSON en stdout
-    resultado = seleccionar_carpeta(ruta_arg)
-    print(json.dumps(resultado))
+    sys.exit(main(sys.argv[1:]))

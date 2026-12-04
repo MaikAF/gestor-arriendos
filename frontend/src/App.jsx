@@ -7,7 +7,7 @@ import EditPropertyModal from './components/EditPropertyModal';
 import SpreadsheetPreview from './components/SpreadsheetPreview';
 import SpreadsheetModal from './components/SpreadsheetModal';
 import Toast from './components/Toast';
-import { fetchPropiedades, fetchHojaCalculo, deleteHojaCalculo, openHojaCalculo, registrarPago } from './services/api';
+import { fetchPropiedades, fetchHojaCalculo, deleteHojaCalculo, openHojaCalculo, registrarPago, enviarLatido } from './services/api';
 import {
   Building2,
   AlertTriangle,
@@ -64,7 +64,7 @@ export default function App() {
       setPropiedades(data);
     } catch (err) {
       console.error("Error al cargar propiedades:", err);
-      setError(err.message || "No se pudo conectar con el servidor backend en http://localhost:8000.");
+      setError(err.message || "No se pudo conectar con el servidor. Si cerraste la aplicación, ábrela de nuevo desde el acceso directo Gestor Inmobiliario.");
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -101,6 +101,22 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Enviar latido al servidor para mantener la sesión viva
+  useEffect(() => {
+    enviarLatido();
+    const intervalo = setInterval(enviarLatido, 20000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        enviarLatido();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   // Manejador para abrir la hoja de cálculo en Windows

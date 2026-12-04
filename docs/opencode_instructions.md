@@ -1,193 +1,339 @@
-# Ficha OpenCode — Tarea 9: Pendientes de arranque, interfaz y diálogo
+# Ficha OpenCode — Tarea 10: Instalador para Windows (entrega 1.0)
 
-> Fichas anteriores en `docs/historial/` (la anterior es `tarea8_errores_manuales.md`). Origen: `docs/pendientes.md`, secciones de las Tareas 2, 3, 4 y 7a. Se hace en **modo ausente**.
+> Fichas anteriores en `docs/historial/` (la anterior es `tarea9_arranque_interfaz.md`). Pedido del usuario: un `Setup.exe` que deje la app lista en el PC de su cliente, sin instalar Python ni Node.
 >
-> Se divide en **dos entregas que no comparten archivos**. Cada una la hace un worker en su propio worktree, creado desde `claude-dev`:
-> - **9a: scripts de instalación y arranque, y el diálogo "Examinar"**.
-> - **9b: frontend** (filtro "Atención" con atraso y estilo de `DateInput` al editar).
+> **Decisiones del usuario (2026-12-04):**
+> - La app se abre en una **pestaña del navegador**, sin ventanas de consola visibles.
+> - El **puerto se elige solo**.
+> - Se empaqueta **como carpeta** (PyInstaller *onedir*) dentro de un instalador Inno Setup.
+> - No hay firma digital: el usuario ayuda a su cliente con el aviso de SmartScreen.
+> - El cliente parte **sin datos**.
+> - Las actualizaciones se instalan encima y conservan los datos.
 >
-> Claude hace el resto: sacar `Gestor Inmobiliario.lnk` de git y agregarlo al `.gitignore`, y actualizar la documentación.
+> Se divide en **cuatro entregas**, cada una en su propio worktree creado desde `claude-dev`:
+> - **10a (backend): rutas de datos y frontend compilado.** En paralelo con 10b y 10d.
+> - **10b (frontend):** URL relativa en producción y "latido".
+> - **10c (backend): lanzador, puerto automático y apagado por inactividad.** Empieza **después** de que Claude integre la 10a.
+> - **10d (empaquetado):** configuración de PyInstaller, script de Inno Setup y `build.bat`.
 
 ## Contexto mínimo
-- La app es de uso personal y corre solo en este PC (`127.0.0.1`). Backend FastAPI en `backend/` (Python 3.12, venv en `backend\venv`). Frontend React + Vite en `frontend/` (puerto 3000).
-- Python: `py -3.12` tiene las dependencias. `python` a secas es el alias de la Microsoft Store, y `py` sin versión usa 3.13, que no las tiene.
-- Scripts de la raíz: `start-app.bat` (lo usa el acceso directo) llama a `start-backend.bat` y `start-frontend.bat` si los puertos están libres. `start-all.bat` los abre en ventanas visibles. `create-shortcut.ps1` crea el acceso directo `Gestor Inmobiliario.lnk` en el Escritorio y en la raíz.
-- Frontend: `App.jsx` calcula `propertiesRequiringAttention`, que alimenta la pestaña "⚠️ Requieren Atención" de `Header.jsx`, la tarjeta de métricas "N Requieren Acción" y la lista filtrada. Cada propiedad trae del backend `alerta` (`color`, `motivo`, `urgente`), `meses_atraso` (entero o `null`; positivo = meses de atraso, negativo = adelantado) y `estado_pago` (`codigo`, `mensaje`).
-- Las funciones puras del frontend están en `frontend/src/utils/` y se prueban con `node --test src/utils/` (archivos `*.test.mjs`).
+- Backend FastAPI en `backend/main.py`. Las funciones puras van en módulos sin dependencias y se prueban con `unittest`: `py -3.12 -m unittest discover` desde `backend/`, sin importar `main`. Lee `docs/software_analisis.md`, secciones 3 y 5.
+- Hoy los datos viven junto al código: `backend/arriendos.db` (en `database.py`, `DB_PATH = BASE_DIR / 'arriendos.db'`) y `backend/uploads/` (`main.py`, `UPLOAD_DIR = BASE_DIR / "uploads"`, con `contratos/`, `portadas/` y `planillas/`). La migración (`migraciones.py`) deja el respaldo junto a la BD.
+- `POST /api/seleccionar-carpeta` ejecuta `[sys.executable, "selector_carpeta.py", ruta]` y lee el JSON de la última línea de stdout. Empaquetado no hay `python` ni `.py`: `sys.executable` es `GestorInmobiliario.exe`.
+- `seguridad_red.py` acepta como `Origin` solo `localhost`/`127.0.0.1` en los puertos 3000 y 8000. Con el puerto automático, la página se sirve desde `http://127.0.0.1:<puerto>`, y los `POST` del propio navegador llevan ese `Origin`.
+- Frontend: `services/api.js` usa `API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'`. `npm run build` genera `frontend/dist/`.
+
+## Cómo funcionará la app instalada (visión general)
+1. El acceso directo abre `GestorInmobiliario.exe`, sin consola.
+2. El lanzador (10c):
+   - si ya hay una instancia viva, solo abre el navegador en su URL;
+   - si no, elige un puerto libre, arranca uvicorn **en el mismo proceso** y abre `http://127.0.0.1:<puerto>/`.
+3. FastAPI sirve la API, `/uploads` y el frontend compilado (10a), todo en el mismo origen.
+4. La página envía un "latido" cada 20 s (10b). Si deja de llegar porque se cerró la pestaña, el servidor se apaga solo (10c).
+5. Los datos van a `%LOCALAPPDATA%\GestorInmobiliario\` (10a), fuera de la carpeta del programa, así que una reinstalación no los borra.
+6. En desarrollo (`start-backend.bat` y `start-frontend.bat`) todo sigue funcionando como hoy: datos en `backend/` y puertos 3000/8000.
 
 ---
 
-## 9a — Scripts de arranque y diálogo "Examinar"
+## 10a — Backend: rutas de datos, frontend compilado y selector
 
 ### Diseño
-1. **`install.bat`** (nuevo, en la raíz). Instala todo desde cero. Se ejecuta con doble clic, así que debe terminar con `pause`.
-   - `cd /d "%~dp0"`.
-   - Comprueba Python con `py -3.12 --version >nul 2>&1`. Si falla, muestra `No se encontró Python 3.12. Instálalo desde https://www.python.org/downloads/ y vuelve a ejecutar install.bat.`, hace `pause` y `exit /b 1`.
-   - Si **no** existe `backend\venv\Scripts\python.exe`, crea el venv con `py -3.12 -m venv backend\venv`. Si ya existe, lo reutiliza y lo dice (`Entorno virtual existente: se reutiliza.`).
-   - Instala el backend con `backend\venv\Scripts\python.exe -m pip install -r backend\requirements.txt`.
-   - Comprueba npm con `where npm >nul 2>&1`. Si falla, muestra `No se encontró Node.js (npm). Instálalo desde https://nodejs.org/ y vuelve a ejecutar install.bat.`, hace `pause` y `exit /b 1`.
-   - Instala el frontend: `pushd frontend`, `call npm install` (**con `call`**: `npm` es un `.cmd`, y sin `call` el script termina ahí) y `popd`.
-   - Después de cada paso, `if errorlevel 1` → muestra `Error en el paso: <paso>.`, `pause` y `exit /b 1`.
-   - Al final: `Instalación completa. Inicia la aplicación con start-app.bat o con el acceso directo.` y `pause`.
-   - No crea `frontend\.env`: el frontend usa `http://localhost:8000` por defecto.
-2. **`start-backend.bat`** (uso diario):
-   - Antes de `call venv\Scripts\activate.bat`: si no existe `venv\Scripts\activate.bat` → `echo No se encontró el entorno virtual (backend\venv). Ejecuta install.bat desde la carpeta del proyecto.`, `pause` y `exit /b 1`.
-   - **Quita `--reload`** del comando de uvicorn. Todo lo demás queda igual (`--host 127.0.0.1 --port 8000`).
-3. **`start-backend-dev.bat`** (nuevo): copia de `start-backend.bat`, ya con la comprobación del venv, pero **con** `--reload` y con el título `Backend (desarrollo) - Gestor Inmobiliario`.
-4. **`start-frontend.bat`**: antes de `npm run dev`, si no existe `node_modules` (ya está en `frontend/` por el `cd`) → `echo No se encontraron las dependencias del frontend (frontend\node_modules). Ejecuta install.bat desde la carpeta del proyecto.`, `pause` y `exit /b 1`.
-5. **`create-shortcut.ps1`**: reemplaza la ruta escrita a mano por la carpeta del script.
-   ```powershell
-   $ProjectDir = $PSScriptRoot
-   if (-not $ProjectDir) { $ProjectDir = (Get-Location).Path }
-   ```
-   No cambies nada más del script.
-6. **`backend/selector_carpeta.py`**: en `seleccionar_carpeta`, justo después de `root.attributes('-topmost', True)` y antes del `try`, agrega:
+1. **`backend/rutas.py`** (nuevo; solo `os`, `sys` y `pathlib`; no importa `main` ni `fastapi`):
    ```python
-   # Traer la ventana al frente: Windows puede negarle el foco a un proceso en segundo plano
-   root.update_idletasks()
-   root.lift()
-   root.focus_force()
+   APP_NOMBRE = "GestorInmobiliario"
+   def empaquetado() -> bool                      # getattr(sys, "frozen", False)
+   def carpeta_datos(entorno=None, frozen=None, base_backend=None) -> Path
+   def preparar_carpeta_datos(entorno=None, frozen=None, base_backend=None) -> Path
+   def carpeta_frontend(frozen=None, meipass=None, base_backend=None) -> Optional[Path]
+   def comando_selector(ruta_inicial, archivo_salida, frozen=None, ejecutable=None, base_backend=None) -> list
    ```
-   No cambies nada más del archivo.
+   Los parámetros en `None` toman su valor real: `os.environ`, `empaquetado()`, `Path(__file__).resolve().parent`, `getattr(sys, "_MEIPASS", None)` y `sys.executable`. Existen para poder probar las funciones.
+   - **`carpeta_datos`**, en este orden:
+     1. si `entorno["GESTOR_DATA_DIR"]` existe y no está vacío → `Path(ese valor)`;
+     2. si `frozen` → `Path(entorno["LOCALAPPDATA"]) / APP_NOMBRE`; si falta `LOCALAPPDATA` → `Path.home() / "AppData" / "Local" / APP_NOMBRE`;
+     3. si no → `base_backend` (el comportamiento actual en desarrollo).
 
-### Archivos permitidos (9a)
-`install.bat` (nuevo), `start-backend.bat`, `start-backend-dev.bat` (nuevo), `start-frontend.bat`, `create-shortcut.ps1`, `backend/selector_carpeta.py`. Además, el informe `Reporte_9a.md` en la raíz del worktree.
+     No crea nada.
+   - **`preparar_carpeta_datos`:** llama a `carpeta_datos`, crea la carpeta y `uploads/contratos`, `uploads/portadas` y `uploads/planillas` (`mkdir(parents=True, exist_ok=True)`) y devuelve la carpeta.
+   - **`carpeta_frontend`:** si `frozen` → `Path(meipass) / "frontend_dist"`; si no → `base_backend.parent / "frontend" / "dist"`. Devuelve la ruta **solo si** contiene `index.html`; si no, devuelve `None`.
+   - **`comando_selector`:**
+     - si `frozen` → `[ejecutable, "--seleccionar-carpeta"]`; si no → `[ejecutable, str(base_backend / "selector_carpeta.py")]`;
+     - en los dos casos se agrega `ruta_inicial` si no está vacía, y al final `"--salida", str(archivo_salida)`.
+2. **`backend/selector_carpeta.py`:** se puede ejecutar con un archivo de salida (empaquetado no hay stdout).
+   - Agrega `def main(argv: list) -> int`. Con `argparse` recibe `ruta_inicial` (posicional opcional, `nargs="?"`) y `--salida` (opcional). Llama a `seleccionar_carpeta(ruta_inicial)`.
+   - Si viene `--salida`, escribe el JSON en ese archivo (UTF-8). En los dos casos, si `sys.stdout` no es `None`, lo imprime también. Devuelve 0.
+   - El bloque `if __name__ == "__main__":` pasa a ser `sys.exit(main(sys.argv[1:]))`.
+   - **No cambies** `normalizar_ruta_inicial`, `ruta_por_defecto` ni `seleccionar_carpeta`.
+3. **`backend/database.py`:** `DB_PATH = preparar_carpeta_datos() / 'arriendos.db'`. Importa desde `rutas`. Mantén `BASE_DIR` si algo lo usa.
+4. **`backend/main.py`** (cambios puntuales):
+   - `UPLOAD_DIR = carpeta_datos() / "uploads"`, importada desde `rutas` (la carpeta ya la creó `database.py`; deja los `mkdir` existentes). `BASE_DIR` se mantiene.
+   - En `seleccionar_carpeta_endpoint`:
+     - crea un archivo temporal con `tempfile.mkstemp(suffix=".json")` y cierra el descriptor;
+     - ejecuta `subprocess.run(comando_selector(ruta_inicial, archivo), capture_output=True, text=True, timeout=600)`;
+     - si `returncode == 0`, lee el JSON **del archivo**; si está vacío o no es JSON, responde el mismo 500 "Respuesta inesperada del selector de carpetas";
+     - borra el archivo en un `finally`, sin fallar si ya no existe.
 
-### Fuera de alcance (9a)
-`start-app.bat`, `start-all.bat`, `backend/main.py`, el frontend, `.gitignore`, `Gestor Inmobiliario.lnk` y la documentación.
+     Mantén los mensajes, el 504 por timeout y el manejo de `OSError`.
+   - **Al final del archivo**, después de todas las rutas:
+     ```python
+     # Frontend compilado (solo si existe frontend/dist o la app está empaquetada)
+     FRONTEND_DIR = carpeta_frontend()
+     if FRONTEND_DIR is not None:
+         app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+     ```
+     Tiene que quedar **después** de todos los `@app.get/post/...` y del mount de `/uploads`, para no tapar la API.
+5. **Tests:**
+   - **`backend/test_rutas.py`** (nuevo). Usa `tempfile.mkdtemp()` y diccionarios como `entorno`:
+     - `GESTOR_DATA_DIR` gana sobre `frozen`;
+     - `GESTOR_DATA_DIR=""` se ignora;
+     - con `frozen=True` y `LOCALAPPDATA=X` → `X/GestorInmobiliario`;
+     - con `frozen=True` y sin `LOCALAPPDATA` → termina en `AppData/Local/GestorInmobiliario`;
+     - con `frozen=False` → `base_backend`;
+     - `preparar_carpeta_datos` crea las 3 subcarpetas de `uploads`;
+     - `carpeta_frontend`: `None` sin `index.html`; la ruta correcta con `index.html`, tanto empaquetado (`meipass`) como en desarrollo (`base_backend.parent/frontend/dist`);
+     - `comando_selector`: los 4 casos (empaquetado o no, con o sin ruta), comparando la lista completa.
+   - **`backend/test_selector_carpeta.py`:** agrega tests de `main` que reemplazan `seleccionar_carpeta` con `unittest.mock.patch` (no deben abrir el diálogo):
+     - con `--salida` escribe `{"ruta": ...}` en el archivo y devuelve 0;
+     - sin `--salida` no falla;
+     - `ruta_inicial` le llega a `seleccionar_carpeta`.
 
-### Criterios de aceptación (9a)
-**(a) Los verifica OpenCode:**
-- `py -3.12 -m unittest discover` desde `backend/` pasa todos los tests (hoy son 109).
-- `py -3.12 -m py_compile backend/selector_carpeta.py` no da errores.
-- Grep: `--reload` aparece en `start-backend-dev.bat` y **no** en `start-backend.bat`; `C:\dev` ya no aparece en `create-shortcut.ps1`; `call npm install` aparece en `install.bat`.
-- Smoke test en tu worktree (que **no** tiene `backend\venv` ni `frontend\node_modules`). Ejecuta desde la raíz del worktree en `cmd`:
-  - `echo.| cmd /c start-backend.bat` → muestra el mensaje del venv y termina con código 1 (`echo %errorlevel%`).
-  - `echo.| cmd /c start-frontend.bat` → muestra el mensaje de `node_modules` y termina con código 1.
-- **No ejecutes** `install.bat`, `create-shortcut.ps1` ni `start-backend-dev.bat`: instalan paquetes, crean accesos directos o dejan un servidor corriendo.
+### Archivos permitidos (10a)
+`backend/rutas.py` (nuevo), `backend/test_rutas.py` (nuevo), `backend/selector_carpeta.py`, `backend/test_selector_carpeta.py`, `backend/database.py`, `backend/main.py`. Informe en `Reporte_10a.md`, en la raíz del worktree.
 
-**(b) Los verifican Claude o el usuario:**
-- `install.bat` sobre la instalación existente termina con "Instalación completa." y la app arranca con `start-app.bat`.
-- `create-shortcut.ps1` crea el acceso directo con la ruta del proyecto y abre la app.
-- "Examinar" abre el diálogo delante del navegador.
+### Fuera de alcance (10a)
+`seguridad_red.py`, el puerto, el latido y el lanzador (son de la 10c), `migraciones.py`, el frontend y los scripts `.bat`.
+
+### Criterios de aceptación (10a)
+**(a) Los verifica OpenCode** (desde `backend/`):
+- `py -3.12 -m unittest discover` pasa todo: los 109 tests actuales más los nuevos.
+- `py -3.12 -m py_compile rutas.py database.py main.py selector_carpeta.py` no da errores.
+- Grep: `BASE_DIR / 'arriendos.db'` ya no aparece en `database.py`; `app.mount("/", ` aparece **después** de la última línea `@app.` en `main.py` (muestra los números de línea); `comando_selector(` aparece en `main.py`.
+
+**(b) Los verifica Claude:** con `GESTOR_DATA_DIR` apuntando a una carpeta temporal y `frontend/dist` compilado, uvicorn sirve `/` (el `index.html`), `/api/propiedades` y `/uploads/...`. La BD se crea en la carpeta temporal y no en `backend/`.
 
 ---
 
-## 9b — Frontend: filtro "Atención" con atraso y estilo de `DateInput`
+## 10b — Frontend: URL relativa en producción y latido
 
 ### Diseño
-1. **`frontend/src/utils/atencion.js`** (nuevo):
-   ```js
-   export function requiereAtencion(propiedad)
+1. **`frontend/src/services/api.js`:**
+   - `const API_BASE_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:8000');`, con el comentario `// En producción el backend sirve el frontend: mismo origen, rutas relativas.`
+   - Agrega:
+     ```js
+     /** Avisa al servidor que la pestaña sigue abierta. Nunca lanza errores. */
+     export async function enviarLatido() {
+       try {
+         const response = await fetch(`${API_BASE_URL}/api/latido`, { method: 'POST' });
+         return response.ok;
+       } catch {
+         return false;
+       }
+     }
+     ```
+2. **`frontend/src/App.jsx`:** un `useEffect` nuevo, con dependencias `[]`, que:
+   - llama a `enviarLatido()` al montar;
+   - crea un `setInterval(enviarLatido, 20000)`;
+   - agrega un listener de `visibilitychange` que llama a `enviarLatido()` cuando `document.visibilityState === 'visible'`;
+   - en el cleanup limpia el intervalo y quita el listener.
+
+   Importa `enviarLatido` junto a los demás imports de `./services/api`. Cambia el mensaje de error de la línea ~67 a `"No se pudo conectar con el servidor. Si cerraste la aplicación, ábrela de nuevo desde el acceso directo Gestor Inmobiliario."`. No toques nada más.
+3. **`frontend/.env.example`:** cambia el comentario a `# URL base del Backend FastAPI (solo en desarrollo; la versión compilada usa el mismo origen)`. La variable no cambia.
+
+### Archivos permitidos (10b)
+`frontend/src/services/api.js`, `frontend/src/App.jsx`, `frontend/.env.example`. Informe en `Reporte_10b.md`.
+
+### Fuera de alcance (10b)
+El backend (el endpoint `/api/latido` lo crea la 10c; mientras no exista, el 404 se ignora), `vite.config.js`, `package.json` (**no agregues dependencias**) y los demás componentes.
+
+### Criterios de aceptación (10b)
+**(a) Los verifica OpenCode** (desde `frontend/`; ejecuta `npm ci` una vez):
+- `node --test src/utils/` → 0 fallos.
+- `npm run build` termina sin errores, y `grep -c "localhost:8000" dist/assets/*.js` da **0**: en producción no queda la URL fija.
+- `git diff --stat` muestra solo los 3 archivos.
+
+**(b) Los verifica Claude:** con el backend sirviendo `dist`, la app carga y lista propiedades desde `http://127.0.0.1:<puerto>/`, y en desarrollo (`localhost:3000`) sigue funcionando.
+
+---
+
+## 10c — Lanzador, puerto automático y apagado por inactividad
+**Empieza cuando Claude integre la 10a:** usa `rutas.py`. Tu worktree ya la incluye.
+
+### Diseño
+1. **`backend/arranque.py`** (nuevo; solo stdlib; no importa `main` ni `fastapi`):
+   ```python
+   class RegistroActividad:          # thread-safe (threading.Lock)
+       def __init__(self, reloj=time.monotonic)
+       def registrar(self) -> None   # guarda reloj() como último latido
+       @property
+       def ultimo(self) -> Optional[float]
+   ACTIVIDAD = RegistroActividad()   # instancia compartida por main y el lanzador
+
+   ESPERA_INICIAL = 180      # s sin ningún latido desde el arranque → apagar
+   ESPERA_SIN_LATIDO = 150   # s desde el último latido → apagar (los navegadores frenan los timers de las pestañas en segundo plano)
+
+   def debe_cerrar(ahora, inicio, ultimo, espera_inicial=ESPERA_INICIAL, espera_sin_latido=ESPERA_SIN_LATIDO) -> bool
+       # ultimo None → ahora - inicio > espera_inicial ; si no → ahora - ultimo > espera_sin_latido
+   def puerto_libre(host="127.0.0.1") -> int        # bind a (host, 0), lee el puerto y cierra el socket
+   def leer_instancia(archivo: Path) -> Optional[dict]
+       # JSON {"puerto": int, "pid": int}; None si no existe, no es JSON o el puerto no es un int de 1 a 65535
+   def escribir_instancia(archivo: Path, puerto: int, pid: int) -> None
+   def instancia_responde(puerto: int, timeout=2.0) -> bool
+       # POST http://127.0.0.1:{puerto}/api/latido con urllib; True solo si responde 200 y el JSON trae "app" == "GestorInmobiliario"; cualquier excepción → False
    ```
-   Devuelve `true` si se cumple cualquiera de estas condiciones:
-   - `propiedad.alerta.color`, en minúsculas, es `rojo`, `amarillo` o `naranja`;
-   - `propiedad.alerta.urgente` es verdadero;
-   - `propiedad.meses_atraso` es un número **mayor que 0**.
+2. **`backend/seguridad_red.py`:**
+   - `def leer_puerto(valor: Optional[str]) -> Optional[int]`: entero de 1 a 65535, o `None` si es inválido, vacío o `None`.
+   - `origen_permitido(origin, puerto_propio: Optional[int] = None)`: además de lo actual, si `puerto_propio` no es `None` acepta exactamente `http://127.0.0.1:{puerto_propio}` y `http://localhost:{puerto_propio}`.
+   - **No cambies** `ORIGENES_PERMITIDOS` ni `HOSTS_PERMITIDOS`.
+3. **`backend/main.py`:**
+   - `PUERTO_PROPIO = leer_puerto(os.environ.get("GESTOR_PUERTO"))`, junto a los imports de `seguridad_red`. El middleware `verificar_origen` pasa a llamar a `origen_permitido(origin, PUERTO_PROPIO)`.
+   - Endpoint nuevo, **antes** del mount del frontend:
+     ```python
+     @app.post("/api/latido")
+     def latido():
+         """La pestaña abierta avisa que sigue en uso (ver arranque.py)."""
+         ACTIVIDAD.registrar()
+         return {"ok": True, "app": "GestorInmobiliario"}
+     ```
+4. **`backend/lanzador.py`** (nuevo): es el punto de entrada del `.exe`.
+   - **Modo selector:** si `sys.argv[1:2] == ["--seleccionar-carpeta"]`, hace `from selector_carpeta import main as selector_main` y `sys.exit(selector_main(sys.argv[2:]))`. **No** arranca el servidor.
+   - **Registro:**
+     - `datos = rutas.preparar_carpeta_datos()`;
+     - si `sys.stdout` o `sys.stderr` son `None` (exe sin consola), los redirige a `datos / "gestor.log"` (`open(..., "a", encoding="utf-8", buffering=1)`);
+     - escribe una línea con fecha al iniciar.
+   - **Instancia única:**
+     - `archivo = datos / "instancia.json"`;
+     - si `leer_instancia(archivo)` devuelve datos e `instancia_responde(puerto)` → `webbrowser.open(f"http://127.0.0.1:{puerto}/")` y sale con 0.
+   - **Arranque:**
+     - `puerto = puerto_libre()`; `os.environ["GESTOR_PUERTO"] = str(puerto)`, **antes** de importar `main`;
+     - luego `import main` y `import uvicorn`;
+     - `config = uvicorn.Config(main.app, host="127.0.0.1", port=puerto, log_level="info")`; `servidor = uvicorn.Server(config)`;
+     - se lanza un hilo daemon `vigilar(servidor, puerto, archivo)`;
+     - se ejecuta `servidor.run()` en el hilo principal;
+     - en un `finally` borra `instancia.json` si su `puerto` es el nuestro.
+   - **`vigilar`:**
+     - espera hasta 30 s a que `servidor.started` sea verdadero; si no arranca, termina;
+     - escribe `instancia.json` con `os.getpid()` y abre el navegador en `http://127.0.0.1:{puerto}/`;
+     - cada 5 s, si `debe_cerrar(time.monotonic(), inicio, ACTIVIDAD.ultimo)`, pone `servidor.should_exit = True` y termina.
+   - En desarrollo funciona igual: `py -3.12 lanzador.py` desde `backend/` usa `frontend/dist` si existe.
+5. **Tests** (nuevo `backend/test_arranque.py`, y agrega casos a `backend/test_seguridad_red.py`):
+   - `RegistroActividad` con un reloj falso;
+   - `debe_cerrar`: sin latido, antes y después de `espera_inicial`; con latido, antes y después de `espera_sin_latido`;
+   - `puerto_libre` devuelve un int de 1024 a 65535, y se puede hacer `bind` a ese puerto justo después;
+   - `leer_instancia`: archivo inexistente, JSON roto, puerto inválido y caso válido (`escribir_instancia` → `leer_instancia` devuelve lo mismo);
+   - `instancia_responde` en un puerto sin servidor → `False`;
+   - `leer_puerto`: `"8765"` → 8765; `None`, `""`, `"0"`, `"70000"` y `"abc"` → `None`;
+   - `origen_permitido` con `puerto_propio=8765` acepta `http://127.0.0.1:8765` y `http://localhost:8765`, y rechaza `http://127.0.0.1:8766`; sin `puerto_propio`, los casos actuales no cambian.
 
-   En cualquier otro caso devuelve `false`, incluso si `propiedad` es `null` o `undefined`, si no trae `alerta`, o si `meses_atraso` es `null`, 0 o negativo. Usa *optional chaining*; no debe lanzar errores.
-2. **`frontend/src/utils/atencion.test.mjs`** (nuevo, con `node:test` y `node:assert`, igual que `validaciones.test.mjs`). Casos mínimos:
-   - color `rojo`, `Amarillo` (con mayúscula) y `naranja` → `true`; color `verde` → `false`;
-   - `urgente: true` con color `verde` → `true`;
-   - color `verde` con `meses_atraso` en 1 y en 3 → `true`;
-   - color `verde` con `meses_atraso` en 0, en -2 y en `null` → `false`;
-   - sin `alerta` y con `meses_atraso: 2` → `true`;
-   - `requiereAtencion(null)`, `requiereAtencion(undefined)` y `requiereAtencion({})` → `false`.
-3. **`frontend/src/App.jsx`** (cambios puntuales):
-   - `propertiesRequiringAttention` pasa a ser `propiedades.filter(requiereAtencion)`, con el import desde `./utils/atencion`. Actualiza el comentario: `// Propiedades que requieren atención (alerta roja, amarilla, naranja o urgente, o con meses de atraso)`.
-   - En la búsqueda de `filteredProperties`, agrega `p.estado_pago?.mensaje?.toLowerCase().includes(term)` a las condiciones, así "atraso" encuentra las propiedades atrasadas.
-   - No toques nada más: el contador de `Header` y la tarjeta "Requieren Acción" ya usan `propertiesRequiringAttention.length`.
-4. **`frontend/src/components/DateInput.jsx`**: agrega el prop `variant`, con valor por defecto `'new'`.
-   - Con `'new'`, el `className` del input de texto queda **idéntico** al actual.
-   - Con `'edit'`, usa el estilo de los demás campos de `EditPropertyModal`: `w-full pl-4 pr-11 py-3 rounded-2xl border focus:ring-4 transition-all text-sm font-semibold text-slate-900 outline-none`, más `border-slate-200 focus:border-blue-500 focus:ring-blue-50` si es válido. Si es inválido, usa el mismo rojo que ahora: `border-red-500 focus:border-red-600 focus:ring-red-100`.
-   - Arma las clases con una constante o un objeto por variante, **sin** plantillas `${}` anidadas dentro de otra plantilla (ver las notas de entorno).
-   - Documenta el prop en el comentario JSDoc del componente.
-5. **`frontend/src/components/EditPropertyModal.jsx`**: agrega `variant="edit"` a los 3 `<DateInput`. No cambies nada más.
+### Archivos permitidos (10c)
+`backend/arranque.py` (nuevo), `backend/test_arranque.py` (nuevo), `backend/lanzador.py` (nuevo), `backend/seguridad_red.py`, `backend/test_seguridad_red.py`, `backend/main.py`. Informe en `Reporte_10c.md`.
 
-### Archivos permitidos (9b)
-`frontend/src/utils/atencion.js` (nuevo), `frontend/src/utils/atencion.test.mjs` (nuevo), `frontend/src/App.jsx`, `frontend/src/components/DateInput.jsx`, `frontend/src/components/EditPropertyModal.jsx`. Además, el informe `Reporte_9b.md` en la raíz del worktree.
+### Fuera de alcance (10c)
+`rutas.py`, `selector_carpeta.py`, `database.py`, el frontend y el empaquetado.
 
-### Fuera de alcance (9b)
-`Header.jsx`, `PropertyCard.jsx`, `NewPropertyModal.jsx`, `services/api.js`, el backend, `package.json` (**no agregues dependencias**) y la documentación.
+### Criterios de aceptación (10c)
+**(a) Los verifica OpenCode** (desde `backend/`):
+- `py -3.12 -m unittest discover` pasa todo.
+- `py -3.12 -m py_compile arranque.py lanzador.py main.py seguridad_red.py` no da errores.
+- **No ejecutes `lanzador.py`:** abre el navegador y deja un servidor corriendo.
 
-### Criterios de aceptación (9b)
-**(a) Los verifica OpenCode.** Desde `frontend/`. Tu worktree no tiene `node_modules`: ejecuta `npm ci` una vez, que respeta `package-lock.json` y no lo modifica.
-- `node --test src/utils/` → 0 fallos, incluidos los tests nuevos de `atencion`.
-- `npm run build` termina sin errores.
-- `git diff --stat` muestra solo los archivos permitidos, y `package.json` y `package-lock.json` no cambian.
-- Grep: `requiereAtencion` aparece en `App.jsx` (import y uso); `variant="edit"` aparece 3 veces en `EditPropertyModal.jsx`.
+**(b) Los verifica Claude:** `lanzador.py` con `GESTOR_DATA_DIR` temporal:
+- elige un puerto, sirve la app y escribe `instancia.json`;
+- una segunda ejecución no levanta otro servidor;
+- el servidor se apaga sin latidos;
+- un `POST` con `Origin: http://127.0.0.1:<puerto>` no da 403.
 
-**(b) Los verifican Claude o el usuario:**
-- Una propiedad con alerta verde y atraso mayor que 0 aparece en "Requieren Atención" y suma en el contador y en la tarjeta de métricas.
-- Buscar "atraso" encuentra las propiedades atrasadas.
-- Al editar, los 3 campos de fecha se ven del mismo tamaño y estilo que los demás campos. En "Nueva propiedad" no cambian.
+---
+
+## 10d — Empaquetado: PyInstaller, Inno Setup y `build.bat`
+
+### Diseño
+1. **`backend/requirements-build.txt`** (nuevo):
+   ```
+   -r requirements.txt
+   pyinstaller==6.22.3
+   ```
+2. **`packaging/gestor.spec`** (nuevo; spec de PyInstaller; rutas relativas a `SPECPATH`):
+   - `raiz = os.path.abspath(os.path.join(SPECPATH, '..'))`;
+   - `Analysis([os.path.join(raiz, 'backend', 'lanzador.py')], pathex=[os.path.join(raiz, 'backend')], datas=[(os.path.join(raiz, 'frontend', 'dist'), 'frontend_dist')], hiddenimports=[...])`;
+   - `hiddenimports` incluye `main`, `selector_carpeta`, `uvicorn.logging`, `uvicorn.loops.auto`, `uvicorn.protocols.http.auto`, `uvicorn.protocols.websockets.auto`, `uvicorn.lifespan.on` y `multipart`; además, `collect_submodules('uvicorn')` de `PyInstaller.utils.hooks`;
+   - `excludes=['pytest']`;
+   - `EXE(..., name='GestorInmobiliario', console=False, icon=os.path.join(raiz, 'multimedia', 'icon.ico'), exclude_binaries=True)`;
+   - `COLLECT(..., name='GestorInmobiliario')`: modo carpeta (*onedir*), **no** *onefile*.
+3. **`packaging/instalador.iss`** (nuevo; Inno Setup 6):
+   - `#define AppVersion "1.0.0"`;
+   - `AppId={{7D3F2A91-5C4E-4B8A-9E61-2F0C8D4B7A13}` (fijo: permite instalar encima en las actualizaciones);
+   - `AppName=Gestor Inmobiliario`, `AppVersion={#AppVersion}`, `AppPublisher=MaikAF`;
+   - `DefaultDirName={autopf}\Gestor Inmobiliario`, `DefaultGroupName=Gestor Inmobiliario`;
+   - `PrivilegesRequired=lowest`: se instala para el usuario sin pedir permisos de administrador, en `%LOCALAPPDATA%\Programs`;
+   - `OutputDir=Output`, `OutputBaseFilename=GestorInmobiliario-Setup-{#AppVersion}`;
+   - `SetupIconFile=..\multimedia\icon.ico`, `UninstallDisplayIcon={app}\GestorInmobiliario.exe`;
+   - `Compression=lzma2`, `SolidCompression=yes`, `WizardStyle=modern`, `CloseApplications=yes`;
+   - `[Languages]`: `Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"`;
+   - `[Tasks]`: `Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"` (marcada por defecto);
+   - `[Files]`: `Source: "dist\GestorInmobiliario\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs`;
+   - `[Icons]`: `{group}\Gestor Inmobiliario` y `{autodesktop}\Gestor Inmobiliario` (con `Tasks: desktopicon`) → `{app}\GestorInmobiliario.exe`; más `{group}\Desinstalar Gestor Inmobiliario` → `{uninstallexe}`;
+   - `[Run]`: `Filename: "{app}\GestorInmobiliario.exe"; Description: "Abrir Gestor Inmobiliario"; Flags: nowait postinstall skipifsilent`;
+   - **Sin** `[UninstallDelete]` sobre los datos: `%LOCALAPPDATA%\GestorInmobiliario` se conserva al desinstalar. Agrega un comentario que lo explique.
+4. **`build.bat`** (nuevo, en la raíz; mensajes sin tildes; mismo estilo que `install.bat`, con `goto` a etiquetas y sin paréntesis dentro de bloques `if`):
+   1. `cd /d "%~dp0"`;
+   2. si no existe `backend\venv\Scripts\python.exe` → mensaje "Ejecuta install.bat primero." y sale con 1;
+   3. `backend\venv\Scripts\python.exe -m pip install -r backend\requirements-build.txt`;
+   4. `pushd frontend`, `call npm run build`, `popd`;
+   5. `backend\venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --distpath packaging\dist --workpath packaging\build packaging\gestor.spec`;
+   6. busca `ISCC.exe`, primero en `%LOCALAPPDATA%\Programs\Inno Setup 6\` y después en `%ProgramFiles(x86)%\Inno Setup 6\`; si no está → mensaje "No se encontro Inno Setup 6. Instalalo con: winget install JRSoftware.InnoSetup" y sale con 1;
+   7. `"%ISCC%" packaging\instalador.iss`;
+   8. al final: `Instalador generado en packaging\Output\` y `pause`.
+
+   Cada paso usa `if errorlevel 1` para ir a `:error`, con `Error en el paso: ...`.
+5. **`.gitignore`:** agrega `packaging/dist/`, `packaging/build/` y `packaging/Output/`.
+
+### Archivos permitidos (10d)
+`backend/requirements-build.txt`, `packaging/gestor.spec`, `packaging/instalador.iss` y `build.bat` (todos nuevos), y `.gitignore`. Informe en `Reporte_10d.md`.
+
+### Fuera de alcance (10d)
+Cualquier `.py` del backend, el frontend y la documentación. `lanzador.py` todavía no existe en tu worktree (lo hace la 10c): no lo crees.
+
+### Criterios de aceptación (10d)
+**(a) Los verifica OpenCode:**
+- `py -3.12 -c "import ast; ast.parse(open('packaging/gestor.spec').read())"` no da errores.
+- Grep: `console=False`, `COLLECT(` y `frontend_dist` aparecen en el spec; `PrivilegesRequired=lowest`, el `AppId` y `Spanish.isl` aparecen en el `.iss`; `call npm run build` aparece en `build.bat`.
+- Smoke test de `build.bat` en tu worktree, que no tiene venv: `echo.| cmd /c build.bat` muestra "Ejecuta install.bat primero." y termina con código 1.
+- **No ejecutes** PyInstaller ni ISCC: Claude genera el instalador cuando estén las 4 entregas.
+
+**(b) Los verifica Claude:**
+- `build.bat` genera `packaging\Output\GestorInmobiliario-Setup-1.0.0.exe`;
+- el instalador, sobre un usuario o carpeta de prueba, crea los accesos directos y la app abre en el navegador;
+- desinstalar conserva `%LOCALAPPDATA%\GestorInmobiliario`.
 
 ---
 
 ## Instrucciones para OpenCode
-- Haz **solo la entrega que te asignaron** (9a o 9b). Trabaja en tu worktree; no toques `C:\dev\gestor-arriendos` directamente.
-- Antes de empezar, ejecuta `git log -1 --oneline` y anota la base en tu Reporte. Debe ser `3ec6dc8` (rama `claude-dev`).
+- Haz **solo la entrega que te asignaron** (10a, 10b, 10c o 10d). Trabaja en tu worktree; no toques `C:\dev\gestor-arriendos` directamente.
+- Antes de empezar, ejecuta `git log -1 --oneline` y anota la base en tu Reporte.
 - Máximo 3 intentos por error. Si te bloqueas, para y anótalo en el Reporte.
-- No dejes procesos largos corriendo. **No ejecutes `uvicorn`**, `npm run dev`, `start-app.bat`, `start-all.bat` ni `start-backend-dev.bat`, y no importes `backend/main.py`.
+- No dejes procesos largos corriendo. **No ejecutes** `uvicorn`, `lanzador.py`, `npm run dev`, PyInstaller, ISCC ni ningún `.bat` (salvo el smoke test que indica tu entrega). No importes `backend/main.py` en los tests.
 - **No hagas commits.** **Prohibido** usar `git stash`, `checkout`, `restore`, `reset`, `clean`, `add` o `commit`, o cualquier git que escriba. Solo puedes usar `git status`, `git diff`, `git log` y `git show HEAD:<ruta>`.
 - No toques `backend/arriendos.db`, `backend/uploads/` ni `frontend/.env`.
 - Edita con cambios puntuales: no reescribas archivos completos, salvo los nuevos.
-- Copia los mensajes textualmente desde esta ficha, con tildes. En los `.bat`, escríbelos sin tildes ni eñes (la consola de `cmd` los muestra mal): por ejemplo, `No se encontro` e `Instalacion completa`.
-- Escribe `Reporte_9a.md` o `Reporte_9b.md` en la raíz de tu worktree con evidencia: base, archivos tocados, y la salida real de cada comando de los criterios (a). Si no pudiste verificar algo, escribe "no probado". No uses ✅ sin evidencia.
+- Copia los nombres y mensajes textualmente desde esta ficha. En los `.bat`, escríbelos sin tildes.
+- Escribe tu `Reporte_<entrega>.md` en la raíz del worktree con evidencia: base, archivos tocados, y la salida real de cada comando de los criterios (a). Si no pudiste verificar algo, escribe "no probado". No uses ✅ sin evidencia.
 - Al terminar, envía `worker_done` **con el dispatchId** y un informe de cambios: archivos, resumen y evidencia.
 
 ## Reporte (OpenCode)
-### 9a
-El worker `ctx_234f60b5299a` trabajó en el worktree `tarea9a-scripts` sobre `3ec6dc8`. Su primer intento falló con `ECONNREFUSED` porque OmniRoute estaba detenido; lo retomó y terminó con `worker_done`. Dejó el informe en `Reporte_9a.md`, dentro de su worktree:
-- tocó los 6 archivos permitidos;
-- `unittest discover` corrió 109 tests, OK;
-- `py_compile` no dio errores;
-- los greps de `--reload`, `C:\dev` y `call npm install` dieron lo esperado.
+### 10a
+_Pendiente._
 
-**No ejecutó los smoke tests** de los `.bat` ("requieren ejecución manual en cmd").
+### 10b
+_Pendiente._
 
-### 9b
-El worker `ctx_468fda57d30a` trabajó en el worktree `tarea9b-frontend` sobre `3ec6dc8`. Su primer intento falló con `ECONNREFUSED` porque OmniRoute estaba detenido; lo retomó y terminó con `worker_done`. Dejó el informe en `Reporte_9b.md`, dentro de su worktree:
-- tocó los 5 archivos permitidos;
-- `npm ci` funcionó;
-- `node --test src/utils/` corrió 84 tests, con 0 fallos;
-- `npm run build` terminó bien;
-- `package.json` y `package-lock.json` no cambiaron.
+### 10c
+_Pendiente._
+
+### 10d
+_Pendiente._
 
 ## Revisión (Claude)
-### 9b — 2026-12-03
-- **Veredicto: aprobada.** Revisé `git status`, `git diff --stat` y el diff, en ese orden, y recién después el reporte. Son 3 archivos modificados (+24/−11) más 2 nuevos, todos permitidos, sobre la base correcta. El diff coincide con el reporte.
-- **Diseño:** la clase de `variant='new'` es idéntica a la anterior y no hay plantillas `${}` anidadas. `requiereAtencion` exige `urgente === true`; antes bastaba con un valor verdadero, pero el backend envía un booleano, así que el comportamiento no cambia.
-- **Seguridad:** no aparecen dependencias nuevas, secretos ni cambios de red.
-- **Correcciones:** ninguna. Apliqué el diff a `claude-dev` con `git apply` y copié los 2 archivos nuevos.
-
-### 9a — 2026-12-03
-- **Veredicto: aprobada con correcciones.** Revisé `git status`, `git diff --stat` y el diff, en ese orden. Son 6 archivos, todos permitidos, sobre la base correcta. `create-shortcut.ps1` y `selector_carpeta.py` están bien y los apliqué tal cual. **Los 4 `.bat` tenían errores**, y el reporte no los detectó porque no se ejecutaron los smoke tests:
-  1. `echo ... (backend\venv).` y `echo ... (npm).` estaban dentro de bloques `if (...)`. El `)` del mensaje cierra el bloque antes de tiempo. Afectaba a `start-frontend.bat`, `start-backend-dev.bat` e `install.bat`.
-  2. `start-frontend.bat` mostraba el mensaje del venv en lugar del de `node_modules`.
-  3. En `start-backend.bat`, al cerrar uvicorn, la ejecución seguía hasta la etiqueta `:printmsg` y mostraba el error del venv.
-  4. Mensajes partidos en varias líneas, con espacios al final; `start-backend-dev.bat` imprimía "se reutiliza"; dos archivos quedaron sin salto de línea final.
-- **Corrección de Claude:** reescribí los 4 `.bat` con saltos de línea CRLF y `goto` a etiquetas, en vez de mensajes dentro de bloques con paréntesis. Mantienen el diseño de la ficha.
-- **Seguridad:** no aparecen secretos ni `shell=True`. `install.bat` solo instala lo que ya está en `requirements.txt` y `package-lock.json`.
-
-### Verificación integrada (b), ejecutada una vez por Claude
-| Prueba | Resultado |
-|---|---|
-| `start-backend.bat`, `start-backend-dev.bat` y `start-frontend.bat` en una carpeta sin venv ni `node_modules` | Muestran su mensaje y terminan con código 1 |
-| `install.bat` sobre la instalación real | "Entorno virtual existente: se reutiliza.", dependencias ya instaladas, `npm install` OK, código 0. `package.json` y `package-lock.json` sin cambios |
-| `unittest discover` (backend) | `Ran 109 tests … OK` |
-| `node --test src/utils/` y `npm run build` (frontend) | `pass 84`, `fail 0`; build OK |
-| `start-app.bat` | Levanta los puertos 8000 y 3000; uvicorn corre **sin** `--reload`; `localhost:3000` responde 200. Servidores detenidos después |
-| `requiereAtencion` sobre los datos reales de la API | 3 de 5 propiedades, igual que el criterio anterior. Ninguna tiene atraso hoy, así que el caso nuevo solo lo cubren los tests unitarios |
-| `create-shortcut.ps1` | Acceso directo del Escritorio → `C:\dev\gestor-arriendos\start-app.bat`, con ícono; el `.lnk` de la raíz queda ignorado por git |
-
-**No probado por Claude:** que el diálogo "Examinar" quede delante del navegador (es una ventana del escritorio), y la vista del filtro y de los campos de fecha en el navegador. Quedan para la prueba manual del usuario.
-
-### Prueba manual (usuario) — pendiente
-1. **Examinar:** en "Nueva propiedad", pulsa "📂 Examinar…". El diálogo aparece **delante** del navegador.
-2. **Atención con atraso:** edita una propiedad con alerta verde y pon 1 mes de atraso. Aparece en "⚠️ Requieren Atención", y el contador y la tarjeta "Requieren Acción" suben en 1. Buscar "atraso" la encuentra. Deshaz el cambio después.
-3. **Fechas al editar:** en "Editar propiedad", los 3 campos de fecha tienen el mismo alto, borde y letra que los demás campos. En "Nueva propiedad" se ven como antes.
-4. **Arranque:** abre la app con el acceso directo del Escritorio, que se regeneró.
+_Pendiente._
 
 ## Notas de entorno (errores repetibles)
 - `grep` con patrones que contienen `*` o `.`: usa `grep -F` para buscar el texto literal.

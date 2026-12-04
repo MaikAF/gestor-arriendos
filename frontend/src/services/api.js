@@ -1,4 +1,5 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// En producción el backend sirve el frontend: mismo origen, rutas relativas.
+const API_BASE_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:8000');
 
 /**
  * Obtiene la lista completa de propiedades con su estado de alerta calculado.
@@ -197,4 +198,14 @@ export async function seleccionarCarpeta(rutaInicial = '') {
 
   const data = await response.json();
   return data.ruta;
+}
+
+/** Avisa al servidor que la pestaña sigue abierta. Nunca lanza errores. */
+export async function enviarLatido() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/latido`, { method: 'POST' });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

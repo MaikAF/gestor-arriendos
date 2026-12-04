@@ -1,10 +1,10 @@
-import os
-import sys
 import csv
 import json
+import os
 import shutil
-import uuid
 import subprocess
+import tempfile
+import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import List, Optional
@@ -19,6 +19,7 @@ import models
 import schemas
 from database import engine, get_db, DB_PATH
 from migraciones import aplicar_migraciones
+from rutas import carpeta_datos, carpeta_frontend, comando_selector
 from validaciones import (
     validar_contacto,
     validar_dia_pago,
@@ -52,10 +53,8 @@ app = FastAPI(title="Gestor Inmobiliario API", version="1.0.0")
 
 # Configurar directorio de uploads
 BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_DIR = BASE_DIR / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR = carpeta_datos() / "uploads"
 PLANILLAS_DIR = UPLOAD_DIR / "planillas"
-PLANILLAS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Montar carpeta '/uploads' para servir imágenes de portada y contratos PDF
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
@@ -829,10 +828,14 @@ def seleccionar_carpeta_endpoint(
     Ejecuta el script selector_carpeta.py para abrir el diálogo nativo
     de selección de carpeta en Windows.
     """
+    # Crear un archivo temporal para recibir el JSON
+    fd, archivo = tempfile.mkstemp(suffix=".json")
+    os.close(fd)  # Cerrar el descriptor, el archivo ya existe
+    
     try:
+        comando = comando_selector(ruta_inicial or "", Path(archivo))
         result = subprocess.run(
-            [sys.executable, str(BASE_DIR / "selector_carpeta.py")] +
-            ([ruta_inicial] if ruta_inicial else []),
+            comando,
             capture_output=True,
             text=True,
             timeout=600
@@ -845,12 +848,19 @@ def seleccionar_carpeta_endpoint(
                 detail="Error al abrir el selector de carpetas"
             )
         
-        # Parsear el JSON de la última línea de stdout
+        # Leer el JSON del archivo de salida
         try:
-            data = json.loads(result.stdout.strip().split('\n')[-1])
+            with open(archivo, "r", encoding="utf-8") as f:
+                contenido = f.read().strip()
+            if not contenido:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Respuesta inesperada del selector de carpetas"
+                )
+            data = json.loads(contenido)
             return {"ruta": data.get("ruta")}
         except json.JSONDecodeError as e:
-            print(f"Error al parsear JSON: {result.stderr}")
+            print(f"Error al parsear JSON: {e}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Respuesta inesperada del selector de carpetas"
@@ -869,4 +879,15 @@ def seleccionar_carpeta_endpoint(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error al abrir el selector de carpetas"
         )
+    finally:
+        # Borrar el archivo temporal, sin fallar si no existe
+        try:
+            os.unlink(archivo)
+        except FileNotFoundError:
+            pass
+
+# Frontend compilado (solo si existe frontend/dist o la app está empaquetada)
+FRONTEND_DIR = carpeta_frontend()
+if FRONTEND_DIR is not None:
+    app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 

@@ -37,3 +37,8 @@ backend/*.backup-*.db
 
 # Acceso directo generado por create-shortcut.ps1 (ruta propia de cada PC)
 *.lnk
+
+# Packaging - PyInstaller y Output de Inno Setup
+packaging/dist/
+packaging/build/
+packaging/Output/
