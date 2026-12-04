@@ -34,6 +34,8 @@ TAREAS (Tacha las ya realizadas, realiza una por iteración):
 
 -~~Errores de las pruebas manuales: nombre del Excel con UUID, error "There was an error parsing the body" en Examinar (con el Escritorio como carpeta inicial), monto no redondeado y carpeta duplicada en Orca.~~ (hecho 2026-11-30: Tareas 8a y 8b; ficha en `docs/opencode_instructions.md`; prueba manual aprobada por el usuario el 2026-11-30.)
 
+-~~Pendientes de arranque, interfaz y diálogo: `install.bat`, validación del venv y de `node_modules`, `--reload` solo en desarrollo, `create-shortcut.ps1` con `$PSScriptRoot`, diálogo Examinar al frente, filtro "Atención" con atraso y estilo de las fechas al editar.~~ (hecho 2026-12-03, modo ausente: Tareas 9a y 9b; ficha en `docs/opencode_instructions.md`; prueba manual del usuario pendiente.)
+
 
 
 &nbsp;

@@ -22,6 +22,7 @@ import {
   FolderOpen
 } from 'lucide-react';
 import { formatCurrency } from './utils/formatters';
+import { requiereAtencion } from './utils/atencion';
 
 export default function App() {
   const [propiedades, setPropiedades] = useState([]);
@@ -142,12 +143,9 @@ export default function App() {
     }
   };
 
-  // Propiedades que requieren atención (rojo, amarillo, naranja o urgente)
+  // Propiedades que requieren atención (alerta roja, amarilla, naranja o urgente, o con meses de atraso)
   const propertiesRequiringAttention = useMemo(() => {
-    return propiedades.filter((p) => {
-      const color = p.alerta?.color?.toLowerCase();
-      return color === 'rojo' || color === 'amarillo' || color === 'naranja' || p.alerta?.urgente;
-    });
+    return propiedades.filter(requiereAtencion);
   }, [propiedades]);
 
   // Lista filtrada según pestaña y búsqueda
@@ -159,6 +157,7 @@ export default function App() {
       list = list.filter((p) =>
         p.nombre?.toLowerCase().includes(term) ||
         p.alerta?.motivo?.toLowerCase().includes(term) ||
+        p.estado_pago?.mensaje?.toLowerCase().includes(term) ||
         p.carpeta_videos_local?.toLowerCase().includes(term) ||
         p.arrendatario_nombre?.toLowerCase().includes(term)
       );

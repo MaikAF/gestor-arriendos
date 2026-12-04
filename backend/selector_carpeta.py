@@ -68,6 +68,10 @@ def seleccionar_carpeta(ruta_inicial: str | None = None) -> dict:
     root = tk.Tk()
     root.withdraw()
     root.attributes('-topmost', True)
+    # Traer la ventana al frente: Windows puede negarle el foco a un proceso en segundo plano
+    root.update_idletasks()
+    root.lift()
+    root.focus_force()
     
     try:
         # Abrir el diálogo de selección de carpeta

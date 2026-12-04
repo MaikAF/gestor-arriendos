@@ -6,8 +6,9 @@ import { isoToDisplay, displayToIso, maskDateInput } from '../utils/formatters';
  * Campo de fecha controlado con formato dd/mm/aaaa, independiente del idioma del navegador.
  * - `value` y el valor emitido por `onChange` están en ISO (YYYY-MM-DD) o son '' si están incompletos o son inválidos.
  * - El botón de calendario abre el selector nativo de un <input type="date"> oculto.
+ * - `variant` define el estilo del input: 'new' (por defecto, estilo de Nueva propiedad) o 'edit' (estilo de Editar Propiedad).
  */
-export default function DateInput({ name, value, onChange, required }) {
+export default function DateInput({ name, value, onChange, required, variant = 'new' }) {
   const [displayValue, setDisplayValue] = useState(() => isoToDisplay(value));
   const pickerRef = useRef(null);
   const textRef = useRef(null);
@@ -50,6 +51,20 @@ export default function DateInput({ name, value, onChange, required }) {
 
   const isInvalidDate = displayValue.length === 10 && !displayToIso(displayValue);
 
+  const clasesBase = {
+    new: 'w-full pl-3.5 pr-11 py-3 rounded-2xl bg-slate-50 border focus:bg-white focus:ring-4 transition-all font-bold text-slate-800 text-sm outline-none',
+    edit: 'w-full pl-4 pr-11 py-3 rounded-2xl border focus:ring-4 transition-all text-sm font-semibold text-slate-900 outline-none',
+  };
+
+  const clasesEstado = {
+    new: isInvalidDate
+      ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+      : 'border-slate-300 focus:border-blue-600 focus:ring-blue-100',
+    edit: isInvalidDate
+      ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-50',
+  };
+
   return (
     <div>
       <div className="relative">
@@ -65,11 +80,7 @@ export default function DateInput({ name, value, onChange, required }) {
           maxLength={10}
           required={required}
           aria-invalid={isInvalidDate}
-          className={`w-full pl-3.5 pr-11 py-3 rounded-2xl bg-slate-50 border focus:bg-white focus:ring-4 transition-all font-bold text-slate-800 text-sm outline-none ${
-            isInvalidDate
-              ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
-              : 'border-slate-300 focus:border-blue-600 focus:ring-blue-100'
-          }`}
+          className={`${clasesBase[variant]} ${clasesEstado[variant]}`}
         />
 
         <button

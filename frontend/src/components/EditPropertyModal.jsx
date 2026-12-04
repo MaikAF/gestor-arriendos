@@ -334,6 +334,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                   value={formData.fecha_inicio}
                   onChange={handleChange}
                   required
+                  variant="edit"
                 />
               </div>
 
@@ -346,6 +347,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                   value={formData.fecha_termino}
                   onChange={handleChange}
                   required
+                  variant="edit"
                 />
               </div>
 
@@ -358,6 +360,7 @@ export default function EditPropertyModal({ property, isOpen, onClose, onSuccess
                   value={formData.fecha_ultimo_ipc}
                   onChange={handleChange}
                   required
+                  variant="edit"
                 />
               </div>
             </div>

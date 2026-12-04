@@ -47,26 +47,38 @@ cd gestor-arriendos
 
 Si descargaste un `.zip`, descomprímelo y abre PowerShell dentro de la carpeta `gestor-arriendos`.
 
-### 3.2 Backend: entorno virtual y dependencias
+### 3.2 Instalar las dependencias: `install.bat`
+
+Haz doble clic en **`install.bat`**, en la raíz del proyecto, o ejecútalo desde PowerShell:
+
+```powershell
+.\install.bat
+```
+
+El script:
+1. Comprueba que esté instalado **Python 3.12** (`py -3.12`) y, si falta, indica dónde descargarlo.
+2. Crea el entorno virtual en `backend\venv`, o lo reutiliza si ya existe.
+3. Instala las dependencias del backend (`backend\requirements.txt`).
+4. Comprueba que esté instalado **Node.js** (`npm`) y, si falta, indica dónde descargarlo.
+5. Instala las dependencias del frontend (`npm install`).
+
+Termina con "Instalacion completa". Si un paso falla, se detiene y lo dice (`Error en el paso: ...`). Puedes volver a ejecutarlo sin problemas, por ejemplo después de actualizar el proyecto.
+
+<details>
+<summary>Instalación manual (sin <code>install.bat</code>)</summary>
 
 El entorno virtual **debe quedar dentro de `backend\venv`**, porque los scripts de arranque lo buscan ahí.
 
 ```powershell
-cd backend
-python -m venv venv
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-cd ..
-```
-
-### 3.3 Frontend: dependencias
-
-```powershell
+py -3.12 -m venv backend\venv
+.\backend\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 cd frontend
 npm install
 cd ..
 ```
+</details>
 
-### 3.4 Variables de entorno del frontend
+### 3.3 (Opcional) Variables de entorno del frontend
 
 Si no existe `frontend\.env`, créalo a partir del ejemplo:
 
@@ -74,22 +86,15 @@ Si no existe `frontend\.env`, créalo a partir del ejemplo:
 if (-not (Test-Path frontend\.env)) { Copy-Item frontend\.env.example frontend\.env }
 ```
 
-Debe contener `VITE_API_URL=http://localhost:8000`.
+Debe contener `VITE_API_URL=http://localhost:8000`. Si no existe, el frontend usa esa misma dirección por defecto.
 
-### 3.5 (Opcional) Acceso directo en el escritorio
-
-`create-shortcut.ps1` tiene la ruta del proyecto escrita en su interior (`$ProjectDir = "C:\dev\gestor-arriendos"`).
-
-1. Abre `create-shortcut.ps1` con un editor de texto y cambia `$ProjectDir` por la ruta real donde está tu proyecto, por ejemplo `C:\Users\TuUsuario\gestor-arriendos`.
-2. Ejecútalo:
+### 3.4 (Opcional) Acceso directo en el escritorio
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\create-shortcut.ps1
 ```
 
-Así se crea el acceso directo **"Gestor Inmobiliario"** en el escritorio y en la raíz del proyecto.
-
-> El `Gestor Inmobiliario.lnk` que viene en el repositorio apunta a `C:\dev\gestor-arriendos`. Si tu proyecto está en otra carpeta, no funcionará hasta que lo regeneres con el paso anterior.
+Así se crea el acceso directo **"Gestor Inmobiliario"** en el escritorio y en la raíz del proyecto. El script usa la carpeta donde está guardado, así que funciona sin cambios aunque el proyecto esté en otra ruta. El `.lnk` no se versiona en git, porque cada PC genera el suyo.
 
 ---
 
@@ -110,8 +115,9 @@ La primera vez el frontend puede tardar unos segundos. Si la página no carga, e
 | Script | Qué hace |
 |--------|----------|
 | `start-all.bat` | Abre dos consolas, una para el backend y otra para el frontend. No abre el navegador. |
-| `start-backend.bat` | Solo el backend: activa `backend\venv` y levanta la API en el puerto 8000. |
-| `start-frontend.bat` | Solo el frontend: ejecuta `npm run dev` en el puerto 3000. |
+| `start-backend.bat` | Solo el backend: activa `backend\venv` y levanta la API en el puerto 8000. Si no encuentra el venv, avisa que hay que ejecutar `install.bat`. |
+| `start-backend-dev.bat` | Igual que el anterior, pero con `--reload`: reinicia la API al guardar cambios en el código. Solo para desarrollo. |
+| `start-frontend.bat` | Solo el frontend: ejecuta `npm run dev` en el puerto 3000. Si no encuentra `frontend\node_modules`, avisa que hay que ejecutar `install.bat`. |
 
 ### Direcciones
 
@@ -172,8 +178,8 @@ En la ficha, haz clic en **Eliminar Propiedad** y confirma con **Sí, Eliminar**
 
 ### 5.6 Filtros, búsqueda y métricas
 
-- **Pestañas de la barra superior:** **Ver Todas** o **⚠️ Requieren Atención**. Esta última muestra solo las propiedades con alerta.
-- **Búsqueda:** escribe en *"Buscar por nombre de propiedad, arrendatario o estado..."* para filtrar mientras escribes.
+- **Pestañas de la barra superior:** **Ver Todas** o **⚠️ Requieren Atención**. Esta última muestra las propiedades con alerta roja, naranja, amarilla o urgente, y también las que tienen **meses de atraso** en la renta. El contador de la pestaña y la tarjeta "Requieren Acción" siguen el mismo criterio.
+- **Búsqueda:** escribe en *"Buscar por nombre de propiedad, arrendatario o estado..."* para filtrar mientras escribes. También busca en el estado de pago: por ejemplo, "atraso" muestra las propiedades atrasadas.
 - **Métricas** (parte superior): *Total Propiedades*, *Estado de Alertas* y *Recaudación Mensual Estimada*.
 - El botón de **refrescar** de la barra superior recarga el listado.
 
@@ -230,7 +236,7 @@ La carpeta multimedia y la planilla vinculada por ruta **no se copian**: la app 
 El backend no está corriendo. Ejecuta `start-backend.bat` y revisa los errores en su ventana. Luego pulsa **Reintentar Conexión**.
 
 **`start-backend.bat` dice que no encuentra `venv\Scripts\activate.bat`, o `uvicorn` no se reconoce**
-No se creó el entorno virtual en `backend\venv`. Repite el paso [3.2](#32-backend-entorno-virtual-y-dependencias).
+No se creó el entorno virtual en `backend\venv`. Ejecuta `install.bat` (paso [3.2](#32-instalar-las-dependencias-installbat)).
 
 **`npm` o `python` no se reconocen como comando**
 No están instalados o no están en el PATH. Instálalos (ver [Requisitos](#2-requisitos)) y abre una consola nueva.
@@ -248,7 +254,7 @@ La última columna es el PID. Ciérralo desde el Administrador de tareas, o rein
 Ejecútalo con `powershell -ExecutionPolicy Bypass -File .\create-shortcut.ps1`. Así no cambias la configuración del sistema.
 
 **El acceso directo no hace nada**
-Apunta a una ruta que no existe. Regenéralo siguiendo el paso [3.5](#35-opcional-acceso-directo-en-el-escritorio).
+Apunta a una ruta que no existe. Regenéralo siguiendo el paso [3.4](#34-opcional-acceso-directo-en-el-escritorio).
 
 **El botón para abrir la carpeta de videos da error**
 La ruta guardada no existe o cambió. Edita la propiedad y corrige la ruta.

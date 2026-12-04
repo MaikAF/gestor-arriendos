@@ -14,7 +14,7 @@
 
 | # | Severidad | Hallazgo | Decisión tuya |
 |---|---|---|---|
-| 1 | 🔴 Crítica | Datos personales versionados en git (`arriendos.db`, planillas con tu nombre en el archivo, `.env`) | **Sí**: purgar el historial es irreversible |
+| 1 | 🔴 Crítica | ~~Datos personales versionados en git (`arriendos.db`, planillas con tu nombre en el archivo, `.env`)~~ **Corregido 2026-12-03** (historial purgado) | Hecho |
 | 2 | 🔴 Alta | ~~La API escucha en `0.0.0.0` sin autenticación: cualquiera en tu red puede leer, editar o borrar todo~~ **Corregido 2026-11-28** (solo este PC: `127.0.0.1`) | Respondido: solo este PC |
 | 3 | 🔴 Alta | ~~CORS `*` con `allow_credentials=True`: cualquier web que visites puede operar la API~~ **Corregido 2026-11-28** | No (corrección segura) |
 | 4 | 🟠 Media | ~~`shell=True` con una ruta controlada por el usuario en `abrir_hoja_calculo_local`~~ **Corregido 2026-11-28** | No |
@@ -42,8 +42,10 @@
 
 **Corrección:**
 1. ~~*Reversible:* `git rm --cached backend/arriendos.db "backend/uploads/planillas/*.xlsx" frontend/.env` y agregar al `.gitignore` las líneas `backend/arriendos.db`, `backend/uploads/planillas/*`, `frontend/.env` y `backend/*.backup-*.db` (esta última ya está).~~ **Hecho 2026-11-28:** salieron del índice (siguen en el disco) y el `.gitignore` ignora `backend/*.db`, `backend/uploads/planillas/*` (salvo `.gitkeep`) y `.env` (salvo `.env.example`).
-2. *Irreversible, tu decisión:* purgar el historial con `git filter-repo --path backend/arriendos.db --path backend/uploads/planillas --path frontend/.env --invert-paths` y luego hacer `push --force`. Si el repositorio fue público, considera que los datos ya pudieron copiarse.
-3. Hacer el repositorio **privado** en GitHub, si no lo es.
+~~2. *Irreversible, tu decisión:* purgar el historial con `git filter-repo --path backend/arriendos.db --path backend/uploads/planillas --path frontend/.env --invert-paths` y luego hacer `push --force`. Si el repositorio fue público, considera que los datos ya pudieron copiarse.~~
+~~3. Hacer el repositorio **privado** en GitHub, si no lo es.~~
+
+**Estado (2026-12-03): corregido.** El repositorio es privado. Se purgó el historial con `git filter-repo` (`backend/arriendos.db`, `backend/uploads/planillas/*.xlsx` y `frontend/.env`), se borró y se creó de nuevo el repositorio en GitHub (así desaparece `refs/pull/2`) y se subieron `main` y `claude-dev` limpias. La carpeta local se reemplazó por el clon limpio. Quedan en el disco `C:\dev\gestor-arriendos-viejo` y `C:\dev\gestor-arriendos-respaldo.git`, que conservan el historial viejo: bórralos cuando confirmes que todo funciona. `Control_Arriendos_Ejemplo.xlsx` tiene datos ficticios (confirmado por el usuario).
 
 ### 2. 🔴 API expuesta a la red local sin autenticación
 **Evidencia:** `start-backend.bat` usa `uvicorn main:app --reload --host 0.0.0.0 --port 8000`. Ningún endpoint pide credenciales.

@@ -1,6 +1,7 @@
 $WshShell = New-Object -ComObject WScript.Shell
 
-$ProjectDir = "C:\dev\gestor-arriendos"
+$ProjectDir = $PSScriptRoot
+if (-not $ProjectDir) { $ProjectDir = (Get-Location).Path }
 $TargetBat = "$ProjectDir\start-app.bat"
 $IconPath = "$ProjectDir\multimedia\icon.ico"
 

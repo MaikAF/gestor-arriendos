@@ -45,7 +45,7 @@ Capas:
 | `models.py` | Modelos SQLAlchemy: `Propiedad` (tabla `propiedades`) y `Configuracion` (tabla `configuraciones`). |
 | `schemas.py` | Esquemas Pydantic: `AlertaInfo`, `PropiedadBase`/`PropiedadCreate`/`PropiedadResponse`, `HojaCalculoInfo`. |
 | `database.py` | Engine SQLite (`arriendos.db`), `SessionLocal`, `Base`, dependencia `get_db`. |
-| `selector_carpeta.py` | Script independiente (solo stdlib + tkinter): abre `filedialog.askdirectory` al frente y escribe `{"ruta": ...}` en stdout. `normalizar_ruta_inicial()` valida la carpeta inicial; si no hay una válida, `ruta_por_defecto()` usa el Escritorio (`Desktop`, `OneDrive\Desktop`, `OneDrive\Escritorio` o `Escritorio`, y si no, la carpeta del usuario). Lo invoca `POST /api/seleccionar-carpeta`. |
+| `selector_carpeta.py` | Script independiente (solo stdlib + tkinter): abre `filedialog.askdirectory` al frente (`-topmost`, más `lift()` y `focus_force()` sobre la raíz oculta) y escribe `{"ruta": ...}` en stdout. `normalizar_ruta_inicial()` valida la carpeta inicial; si no hay una válida, `ruta_por_defecto()` usa el Escritorio (`Desktop`, `OneDrive\Desktop`, `OneDrive\Escritorio` o `Escritorio`, y si no, la carpeta del usuario). Lo invoca `POST /api/seleccionar-carpeta`. |
 | `migraciones.py` | Migraciones aditivas al arrancar (`aplicar_migraciones(engine, DB_PATH)`, llamado en `main.py` tras `create_all`): detecta columnas faltantes de `COLUMNAS_ADITIVAS`, respalda la BD (`arriendos.backup-<fecha>.db`, ignorado en git) y ejecuta solo `ALTER TABLE ADD COLUMN` en una transacción. Idempotente. |
 | `validaciones.py` | `validar_contacto(nombre, telefono, email)`: normaliza y valida el contacto del arrendatario; lanza `ValueError` con mensaje en español (la API lo convierte en 400). | También `validar_dia_pago(valor)` → entero 1..31 (solo dígitos ASCII) y `validar_meses_atraso(valor)` → entero -12..120 (regex `^-?[0-9]{1,3}$`). `nombre_seguro_archivo(nombre)` deja solo el último componente del nombre de un archivo subido (anti *path traversal*; `ValueError` si queda vacío, `.` o `..`). `nombre_visible_planilla(nombre)` quita el prefijo `<uuid>_` con que se guardan las planillas subidas.
 | `seguridad_red.py` | Módulo puro: `ORIGENES_PERMITIDOS`, `HOSTS_PERMITIDOS` y `origen_permitido(origin)`. Si no hay `Origin`, devuelve `True`; si lo hay, exige que coincida exactamente con la lista. Lo usan el CORS, `TrustedHostMiddleware` y el middleware `verificar_origen` de `main.py`. Tests en `test_seguridad_red.py`. |
@@ -72,12 +72,13 @@ Capas:
 | `components/FolderPicker.jsx` | Campo de ruta de carpeta editable + botón "📂 Examinar…" que llama a `seleccionarCarpeta`. Props: `name`, `value`, `onChange`, `placeholder`, `inputClassName` (reemplaza las clases por defecto), `icon`, `onError`. Usado en los modales de crear y editar. |
 | `components/SpreadsheetPreview.jsx` | Vista previa de hoja de cálculo vinculada: tabla de encabezados/filas, botón abrir en PC, cambiar/desvincular. |
 | `components/SpreadsheetModal.jsx` | Modal para vincular hoja de cálculo por ruta local o subiendo archivo .xlsx/.csv. Llama a `saveHojaCalculo`. |
-| `components/DateInput.jsx` | Campo de fecha controlado: muestra y acepta dd/mm/aaaa (máscara), emite ISO `YYYY-MM-DD` u `''` y tiene un botón 📅 que abre el selector nativo de un `<input type="date">` oculto. Usado en `NewPropertyModal` y `EditPropertyModal`. |
+| `components/DateInput.jsx` | Campo de fecha controlado: muestra y acepta dd/mm/aaaa (máscara), emite ISO `YYYY-MM-DD` u `''` y tiene un botón 📅 que abre el selector nativo de un `<input type="date">` oculto. Usado en `NewPropertyModal` y `EditPropertyModal`. El prop `variant` (`'new'` por defecto, o `'edit'`) elige el estilo del input para que coincida con los demás campos de cada modal. |
 | `components/AtrasoInput.jsx` | Campo controlado "Estado de pago (meses de atraso)":<br>• botones − y +, limitados a -12..120;<br>• un input que acepta `-` y hasta 3 dígitos;<br>• el atajo "Está al día" (pone `'0'`);<br>• una etiqueta en vivo (🟢, 🔴 o 🔵) y el error de `validarMesesAtraso`.<br>Props: `value` (string), `onChange(string)` y `size` (`'md'` para crear, `'sm'` para editar). Se usa en `NewPropertyModal` (valor inicial `'0'`) y en `EditPropertyModal` (precarga `meses_atraso`, con una nota ámbar si es `null`). |
 | `components/Toast.jsx` | Notificaciones temporales (éxito, error, advertencia, info). Opcionales: `duration` en ms (por defecto 4000) y `action {label, onClick}`, que muestra un botón, por ejemplo "Deshacer". |
 | `services/api.js` | Capa de consumo de API: `fetchPropiedades`, `createPropiedad`, `deletePropiedad`, `openLocalFolder`, `getMediaUrl`, `updatePropiedad`, `fetchHojaCalculo`, `saveHojaCalculo`, `deleteHojaCalculo`, `openHojaCalculo`, `registrarPago(id, cantidad=1)`. |
 | `utils/formatters.js` | Formateo de moneda (`formatCurrency`, CLP es-CL), fechas dd/mm/aaaa (`formatDate`, `isoToDisplay`, `displayToIso`, `maskDateInput`) y estilos de semáforo (`getAlertStyle`). |
 | `utils/formatters.test.mjs` | Tests unitarios de `formatters.js` con `node:test`, sin dependencias: `node --test src/utils/formatters.test.mjs` desde `frontend/`. |
+| `utils/atencion.js` | `requiereAtencion(propiedad)`: `true` si la alerta es roja, amarilla, naranja o urgente, o si `meses_atraso > 0`. La usa `App.jsx` para la pestaña "Requieren Atención", su contador y la tarjeta "Requieren Acción". Tests en `utils/atencion.test.mjs`. |
 | `utils/validaciones.js` | `validarContacto({nombre, telefono, email})`: replica en el cliente las reglas y mensajes de `backend/validaciones.py` (devuelve `null` o el mensaje). Usado en los modales de crear y editar. | También `validarDiaPago(valor)` y `validarMesesAtraso(valor)`.
 | `utils/validaciones.test.mjs` | Tests `node:test` de `validarContacto`. |
 
@@ -87,9 +88,11 @@ Capas:
 |---------|-----------------|
 | `start-all.bat` | Inicia backend y frontend en terminales independientes (`start` a `start-backend.bat` y `start-frontend.bat`). |
 | `start-app.bat` | Lanzador: verifica puertos 8000 y 3000 con `netstat`, inicia los que faltan y abre el navegador en `http://localhost:3000`. |
-| `start-backend.bat` | Entra a `backend/`, activa `venv\Scripts\activate.bat` y ejecuta `uvicorn main:app --reload --host 127.0.0.1 --port 8000` (solo accesible desde este PC). |
-| `start-frontend.bat` | Entra a `frontend/` y ejecuta `npm run dev` (Vite, puerto 3000). |
-| `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. **Ojo:** usa la ruta fija `$ProjectDir = "C:\dev\gestor-arriendos"`. |
+| `start-backend.bat` | Entra a `backend/`, activa `venv\Scripts\activate.bat` y ejecuta `uvicorn main:app --host 127.0.0.1 --port 8000` (solo accesible desde este PC). Si falta `venv\Scripts\activate.bat`, avisa que hay que ejecutar `install.bat` y sale con código 1. |
+| `start-backend-dev.bat` | Igual que `start-backend.bat`, pero con `--reload` (desarrollo). |
+| `install.bat` | Instalación desde cero: comprueba `py -3.12`, crea o reutiliza `backend\venv`, instala `requirements.txt`, comprueba `npm` y ejecuta `call npm install` en `frontend/`. Se detiene con `Error en el paso: ...` si algo falla. |
+| `start-frontend.bat` | Entra a `frontend/` y ejecuta `npm run dev` (Vite, puerto 3000). Si falta `node_modules`, avisa que hay que ejecutar `install.bat` y sale con código 1. |
+| `create-shortcut.ps1` | PowerShell: crea acceso directo "Gestor Inmobiliario.lnk" en el escritorio y en la raíz del proyecto, con ícono `multimedia/icon.ico`. La ruta del proyecto es `$PSScriptRoot` (la carpeta del script), o la carpeta actual si se pega en una consola. El `.lnk` está en `.gitignore`. |
 
 ## 4. Modelo de datos
 
@@ -130,19 +133,7 @@ Desde `backend/models.py` y `backend/schemas.py`.
 
 ## 5. Endpoints (desde `backend/main.py`)
 
-Salida real de `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`:
-
-```
-291:@app.get("/api/propiedades", response_model=List[schemas.PropiedadResponse])
-310:@app.post("/api/propiedades", response_model=schemas.PropiedadResponse, status_code=status.HTTP_201_CREATED)
-370:@app.delete("/api/propiedades/{id}", status_code=status.HTTP_200_OK)
-399:@app.post("/api/propiedades/{id}/abrir-carpeta")
-444:@app.put("/api/propiedades/{id}", response_model=schemas.PropiedadResponse)
-539:@app.get("/api/hoja-calculo", response_model=schemas.HojaCalculoInfo)
-552:@app.post("/api/hoja-calculo", response_model=schemas.HojaCalculoInfo)
-614:@app.delete("/api/hoja-calculo")
-625:@app.post("/api/hoja-calculo/abrir")
-```
+Para ubicar cada endpoint en el código, usa `grep -nE "@app\.(get|post|put|delete|patch)" backend/main.py`. Los números de línea no se listan aquí porque cambian con cada edición.
 
 | Método | Ruta | Propósito | Entrada | Salida |
 |--------|------|-----------|---------|--------|

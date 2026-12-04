@@ -146,3 +146,53 @@ Al final del informe hay un orden sugerido. Puedo implementar las correcciones r
 2. Crea una propiedad: fechas dd/mm/aaaa, botón 📅, Examinar…, arrendatario y día de pago igual al de hoy o al de dentro de 2 días (verás el aviso 💰).
 3. Edita una propiedad antigua: te pedirá el arrendatario y el día de pago.
 4. Revisa la ficha (bloques 💰 y 👤), abre la carpeta y busca por el nombre del arrendatario.
+
+---
+
+# Modo ausente — 2026-12-03
+
+**Reglas aplicadas:** las mismas de antes. Solo cambios reversibles y **sin commits**: todo queda en el working tree de `claude-dev`. No se tocó la BD real; lo irreversible queda para ti.
+
+## Cierre de la purga del historial ✔️
+- **Carpeta limpia:** en `C:\dev\gestor-arriendos` (el clon limpio) copié desde `gestor-arriendos-viejo` las BD (`arriendos.db` y sus respaldos), `backend\uploads\` (2 contratos, 2 portadas y 1 planilla), `backend\venv` y `frontend\node_modules`. Se trabaja en la rama `claude-dev`.
+- **Comprobado:** 109 tests OK, la API devuelve tus 5 propiedades y las portadas cargan.
+- **Documentación:** `analisis_seguridad.md` marca el hallazgo 1 como corregido. En `pendientes.md` taché la purga, `arriendos.db` en `main`, el README (GitHub muestra `docs/README.md` en la portada del repositorio, así que se queda en `docs/`), los datos de ejemplo (ficticios) y los worktrees de Orca.
+- **👉 Tú:** cuando confirmes que todo funciona, borra `C:\dev\gestor-arriendos-viejo` y `C:\dev\gestor-arriendos-respaldo.git`, que todavía contienen los datos personales. Decide también qué hacer con la rama local `MaikAF/read-claude-md-instructions`.
+
+## Tarea 9 — Pendientes de arranque, interfaz y diálogo ✔️ (pendiente de tu prueba manual)
+**Qué cambió:**
+- **`install.bat` (nuevo):** instala todo con doble clic. Comprueba Python 3.12, crea o reutiliza `backend\venv`, instala el backend, comprueba Node.js e instala el frontend.
+- **`start-backend.bat`:** avisa si falta el venv y ya **no usa `--reload`**. Para desarrollo está el nuevo `start-backend-dev.bat`, con `--reload`.
+- **`start-frontend.bat`:** avisa si falta `node_modules`.
+- **`create-shortcut.ps1`:** usa la carpeta del script en lugar de `C:\dev\gestor-arriendos`. Lo ejecuté y regeneré tu acceso directo del Escritorio. `Gestor Inmobiliario.lnk` salió de git (está preparado como borrado) y `*.lnk` está en `.gitignore`.
+- **Diálogo "Examinar":** ahora intenta ponerse delante del navegador (`lift()` y `focus_force()`).
+- **"⚠️ Requieren Atención":** ahora también incluye las propiedades con **meses de atraso**, igual que el contador y la tarjeta "Requieren Acción". La búsqueda también encuentra por estado de pago ("atraso").
+- **"Editar propiedad":** los campos de fecha tienen el mismo estilo que los demás campos.
+- **`software_analisis.md`:** la sección 5 ya no lista números de línea, que quedaban desactualizados.
+
+**Cómo se hizo:** dos workers de OpenCode en worktrees separados creados desde `claude-dev` (9a: scripts y diálogo; 9b: frontend). Al principio fallaron porque **OmniRoute** (el proxy de modelos) estaba detenido; lo inicié y retomaron.
+
+**Revisión de Claude:**
+- **9b:** aprobada sin cambios.
+- **9a:** los 4 `.bat` tenían errores. Un `)` dentro de los mensajes cerraba los bloques `if`, un mensaje equivocado y un mensaje de error que aparecía al cerrar el backend. Los reescribí yo.
+
+**Verificación:**
+- Los scripts sin venv ni `node_modules` avisan y salen con código 1.
+- `install.bat` sobre tu instalación: OK, sin cambiar `package.json` ni `package-lock.json`.
+- Tests: 109 OK en Python y 84 OK en JS. Build OK.
+- `start-app.bat` levanta los dos servidores, con uvicorn sin `--reload`.
+- El acceso directo apunta bien.
+
+El detalle está en `docs/opencode_instructions.md`.
+
+**👉 Para tu prueba** (sección "Prueba manual" de la ficha):
+1. Examinar aparece delante del navegador.
+2. Una propiedad con 1 mes de atraso aparece en "Requieren Atención" y suma en los contadores. Deshaz el cambio después.
+3. Los campos de fecha en "Editar propiedad" se ven como los demás.
+4. La app abre desde el acceso directo.
+
+**No se hizo:** tests de componentes React, porque requieren agregar dependencias (Vitest) y lo decides tú.
+
+**Nuevos pendientes:** el aviso de npm sobre `esbuild`, `timeout` en `start-app.bat` con la entrada redirigida, y OmniRoute escuchando en `0.0.0.0` sin API key (fuera del proyecto). Ver `docs/pendientes.md`.
+
+**Estado del repositorio:** los cambios están **sin commit** en `claude-dev`. Revisa `git status` y haz el commit cuando apruebes la prueba manual.
